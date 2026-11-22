@@ -1,0 +1,29 @@
+[project]
+name = "iss-digital-twin"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "kike", email = "kikeposadaleiro@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "lightstreamer-client-lib>=2.2.3",
+    "numpy>=2.5.4",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "pymap3d>=3.2.0",
+    "torch>=2.6.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+iss-digital-twin = "iss_digital_twin:main"
+
+[[tool.uv.index]]
+url = "https://download.pytorch.org/whl/cu124"
+
+[build-system]
+requires = ["uv_build>=0.13.9,<0.14.0"]
+build-backend = "uv_build"
