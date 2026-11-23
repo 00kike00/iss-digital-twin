@@ -8,6 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "astropy>=7.2.4",
     "fastapi>=0.165.0",
     "lightstreamer-client-lib>=2.2.3",
     "numpy>=2.5.4",
