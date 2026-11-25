@@ -159,9 +159,9 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
     },
     "USLAB000010": {
         "name": "CMG Momento Acumulado",
-        "unit": "ft-lb-s",
+        "unit": "N·m·s",
         "subsystem": "GNC",
-        "nominal": "0 – 14.000 ft-lb-s",
+        "nominal": "0 – 19.500 N·m·s",
         "desc": "Momento angular total almacenado en los volantes de inercia al contrarrestar pares aerodinámicos y gravitatorios externos.",
     },
 

@@ -46,6 +46,8 @@ class SharedISSState:
                     val = float(raw_val)
                     if pui in ("USLAB000035", "USLAB000036", "USLAB000037"):
                         val /= 1000.0
+                    if pui == "USLAB000010":
+                        val *= 1.355818
                     self.values[pui] = val
                 except ValueError:
                     pass
