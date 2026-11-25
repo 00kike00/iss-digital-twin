@@ -1,11 +1,13 @@
+import time
 import asyncio
 import math
 import threading
+import webbrowser
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pymap3d as pm
@@ -13,13 +15,18 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from lightstreamer.client import LightstreamerClient, Subscription, SubscriptionListener
+from lightstreamer.client import LightstreamerClient, Subscription, SubscriptionListener, ClientListener
 
 from .channels import ISS_CHANNELS
+from .crew_service import CACHE_TTL_SECONDS, CrewState, get_iss_crew
 
 MU_EARTH = 398600.4418  # km^3 / s^2
 R_EARTH_EQ = 6378.137   # km
-FRONTEND_HTML = Path(__file__).resolve().parents[2] / "frontend" / "index.html"
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+FRONTEND_HTML = ROOT_DIR / "frontend" / "index.html"
+CREW_CACHE_PATH = ROOT_DIR / "data" / "iss_crew.json"
+APP_URL = "http://127.0.0.1:8000"
 
 
 class SharedISSState:
@@ -27,19 +34,20 @@ class SharedISSState:
         self._lock = threading.Lock()
         self.values: Dict[str, float | None] = {pui: None for pui in ISS_CHANNELS}
         self.stale: Dict[str, bool] = {pui: True for pui in ISS_CHANNELS}
-        self.signal_aos: bool = False
+        self.last_aos_ts: float = 0.0
         self.past_trail: deque = deque(maxlen=270)        # [lat, lon]
         self.past_trail_j2000: deque = deque(maxlen=270)  # [x, y, z] km
         self._last_trail_ts: float = 0.0
+        self.crew: Optional[CrewState] = None
 
     def update(self, pui: str, raw_val: str | None, status_class: str | None):
         with self._lock:
             is_stale = status_class == "24"
             self.stale[pui] = is_stale
-            if pui == "TIME_000001":
-                self.signal_aos = not is_stale
-            elif not is_stale:
-                self.signal_aos = True
+
+            # Cualquier canal con dato vivo (Status.Class != "24") confirma enlace AOS
+            if not is_stale and raw_val is not None:
+                self.last_aos_ts = time.monotonic()
 
             if raw_val is not None:
                 try:
@@ -52,12 +60,25 @@ class SharedISSState:
                 except ValueError:
                     pass
 
-    def snapshot(self) -> Tuple[Dict[str, float | None], Dict[str, bool], bool]:
+    def set_crew(self, crew_state: CrewState) -> None:
         with self._lock:
-            return dict(self.values), dict(self.stale), self.signal_aos
+            self.crew = crew_state
+
+    def snapshot(self) -> Tuple[Dict[str, float | None], Dict[str, bool], bool, Optional[CrewState]]:
+        with self._lock:
+            is_aos = (time.monotonic() - self.last_aos_ts) < 15.0 if self.last_aos_ts > 0 else False
+            return dict(self.values), dict(self.stale), is_aos, self.crew
 
 
 iss_state = SharedISSState()
+
+
+class LSConnectionLogger(ClientListener):
+    def onStatusChange(self, status: str):
+        print(f"[ISSLIVE] Conexión: {status}")
+
+    def onServerError(self, code: int, message: str):
+        print(f"[ISSLIVE] Error ({code}): {message}")
 
 
 class TwinListener(SubscriptionListener):
@@ -67,7 +88,6 @@ class TwinListener(SubscriptionListener):
             raw_val=item_update.getValue("Value"),
             status_class=item_update.getValue("Status.Class"),
         )
-
 
 def compute_sun_and_eclipse(r_j2000_km: np.ndarray, dt_utc: datetime) -> Tuple[List[float], bool]:
     """Calcula el vector unitario hacia el Sol en J2000 y si la ISS está en eclipse terrestre."""
@@ -156,7 +176,7 @@ def propagate_orbit(
 
 
 def build_payload() -> Dict[str, Any]:
-    vals, stale_map, signal_aos = iss_state.snapshot()
+    vals, stale_map, signal_aos, crew_state = iss_state.snapshot()
     now = datetime.now(timezone.utc)
 
     def v(pui: str, default: float = 0.0) -> float:
@@ -221,6 +241,7 @@ def build_payload() -> Dict[str, Any]:
         "in_eclipse": in_eclipse,
         "total_mass_kg": round(v("USLAB000039"), 1),
         "total_power_kw": round(total_power_kw, 2),
+        "crew": crew_state,
         "orbit_2d": {
             "lat": round(lat, 5),
             "lon": round(lon, 5),
@@ -258,8 +279,8 @@ def build_payload() -> Dict[str, Any]:
                 "bga_4a": v("P4000008"),
                 "bga_2b": v("P6000007"),
                 "bga_4b": v("P6000008"),
-                "trrj_starboard": v("S1000004"),
-                "trrj_port": v("P1000004"),
+                "trrj_starboard": v("S0000001"),
+                "trrj_port": v("S0000002"),
             },
         },
         "power_channels_w": {
@@ -272,9 +293,34 @@ def build_payload() -> Dict[str, Any]:
     }
 
 
+async def _refresh_crew(force_refresh: bool = False) -> CrewState:
+    crew = await asyncio.to_thread(
+        get_iss_crew,
+        cache_path=CREW_CACHE_PATH,
+        ttl_seconds=CACHE_TTL_SECONDS,
+        force_refresh=force_refresh,
+    )
+    iss_state.set_crew(crew)
+    return crew
+
+
+async def _crew_refresh_loop() -> None:
+    try:
+        while True:
+            await asyncio.sleep(CACHE_TTL_SECONDS)
+            await _refresh_crew(force_refresh=False)
+    except asyncio.CancelledError:
+        pass
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await _refresh_crew(force_refresh=False)
+    crew_task = asyncio.create_task(_crew_refresh_loop())
+
     ls_client = LightstreamerClient("https://push.lightstreamer.com", "ISSLIVE")
+    ls_client.addListener(LSConnectionLogger())
+
     sub = Subscription(
         mode="MERGE",
         items=list(ISS_CHANNELS.keys()),
@@ -283,9 +329,20 @@ async def lifespan(app: FastAPI):
     sub.addListener(TwinListener())
     ls_client.subscribe(sub)
     ls_client.connect()
-    yield
-    ls_client.unsubscribe(sub)
-    ls_client.disconnect()
+
+    loop = asyncio.get_running_loop()
+    loop.call_later(0.8, webbrowser.open, APP_URL)
+
+    try:
+        yield
+    finally:
+        crew_task.cancel()
+        await crew_task
+        try:
+            ls_client.unsubscribe(sub)
+            ls_client.disconnect()
+        except Exception:
+            pass
 
 
 app = FastAPI(title="ISS Digital Twin - Fase 1", lifespan=lifespan)
@@ -301,14 +358,23 @@ app.add_middleware(
 async def serve_dashboard():
     return FileResponse(FRONTEND_HTML)
 
+
 @app.get("/catalog")
 async def get_catalog():
-    """Devuelve metadatos, rangos nominales y explicaciones de los 52 canales."""
+    """Devuelve metadatos, rangos nominales y explicaciones de los canales."""
     return ISS_CHANNELS
+
 
 @app.get("/state")
 async def get_state():
     return build_payload()
+
+
+@app.get("/crew")
+async def get_crew(refresh: bool = False) -> Optional[CrewState]:
+    if refresh or iss_state.crew is None:
+        return await _refresh_crew(force_refresh=refresh)
+    return iss_state.crew
 
 
 @app.websocket("/ws")
@@ -322,5 +388,9 @@ async def websocket_stream(websocket: WebSocket):
         pass
 
 
+def main() -> None:
+    uvicorn.run(app, host="127.0.0.1", port=8000)
+
+
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    main()

@@ -180,12 +180,12 @@
       padding: 0 12px;
       gap: 10px;
     }
-    .tabs { display: flex; }
+    .tabs { display: flex; flex-wrap: wrap; }
     .tab-btn {
       background: none;
       border: none;
       color: var(--muted);
-      padding: 10px 15px;
+      padding: 10px 14px;
       font-size: 0.81rem;
       font-weight: 600;
       cursor: pointer;
@@ -199,7 +199,7 @@
       padding: 5px 10px;
       border-radius: 4px;
       font-size: 0.78rem;
-      width: 220px;
+      width: 230px;
     }
     .search-input:focus { outline: none; border-color: var(--cyan); }
 
@@ -216,6 +216,7 @@
       gap: 10px;
       margin-bottom: 12px;
       flex-wrap: wrap;
+      align-items: stretch;
     }
     .summary-card {
       background: var(--panel);
@@ -226,6 +227,20 @@
     }
     .summary-card .title { font-size: 0.7rem; color: var(--muted); }
     .summary-card .val { font-size: 1rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    .refresh-crew-btn {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: var(--cyan);
+      border-radius: 6px;
+      padding: 0 14px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .refresh-crew-btn:hover { background: rgba(56, 189, 248, 0.22); }
+    .refresh-crew-btn:disabled { opacity: 0.55; cursor: wait; }
 
     .channels-grid {
       display: grid;
@@ -250,6 +265,46 @@
     .ch-info .ch-pui { font-size: 0.68rem; color: var(--muted); font-family: monospace; }
     .ch-val { font-family: monospace; font-size: 0.88rem; font-weight: 700; color: var(--cyan); text-align: right; }
     .ch-val.stale { color: var(--muted); }
+
+    /* TARJETAS DE TRIPULACIÓN */
+    .crew-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .crew-card:hover { background: var(--panel-hover); border-color: #374151; }
+    .crew-card.selected { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
+    .crew-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .crew-name { font-weight: 700; font-size: 0.88rem; color: var(--text); }
+    .crew-agency {
+      font-size: 0.69rem;
+      font-weight: 700;
+      font-family: monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+    }
+    .crew-role {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--cyan);
+    }
+    .crew-role.commander { color: var(--amber); }
+    .crew-role.pilot { color: var(--green); }
+    .crew-exp { font-size: 0.71rem; color: var(--muted); }
 
     /* PANEL INSPECTOR LATERAL */
     .inspector-pane {
@@ -329,6 +384,7 @@
       <div class="metric" data-pui="USLAB000032"><span>LAT / LON</span><strong id="hud-latlon">-- / --</strong></div>
       <div class="metric" data-pui="USLAB000039"><span>MASA TOTAL</span><strong id="hud-mass">-- kg</strong></div>
       <div class="metric" data-pui="S4000001"><span>POTENCIA (1A-4A)</span><strong id="hud-power">-- kW</strong></div>
+      <div class="metric" id="hud-crew-metric"><span>TRIPULACIÓN</span><strong id="hud-crew">-- pers.</strong></div>
       <div class="metric" data-pui="TIME_000001"><span>UTC</span><strong id="hud-utc">--:--:--</strong></div>
     </div>
   </header>
@@ -376,8 +432,9 @@
           <button class="tab-btn" data-tab="EPS">EPS (Paneles y Energía)</button>
           <button class="tab-btn" data-tab="ECLSS">ECLSS (Soporte Vital)</button>
           <button class="tab-btn" data-tab="TCS">TCS (Control Térmico)</button>
+          <button class="tab-btn" data-tab="CREW">CREW (<span id="tab-crew-count">--</span>)</button>
         </div>
-        <input type="text" id="channel-search" class="search-input" placeholder="Filtrar canal o PUI (ej. CO2, SARJ)..." />
+        <input type="text" id="channel-search" class="search-input" placeholder="Filtrar canal, PUI o tripulante..." />
       </div>
 
       <div id="tab-GNC" class="tab-content active">
@@ -395,6 +452,10 @@
       <div id="tab-TCS" class="tab-content">
         <div class="channels-grid" id="grid-TCS"></div>
       </div>
+      <div id="tab-CREW" class="tab-content">
+        <div class="widgets-row" id="crew-widgets"></div>
+        <div class="channels-grid" id="grid-CREW"></div>
+      </div>
     </section>
 
     <aside class="inspector-pane" id="inspector-pane">
@@ -410,7 +471,7 @@
         <div class="insp-nominal" id="insp-nominal">Nominal: --</div>
       </div>
       <div class="insp-desc" id="insp-desc">
-        Pincha sobre cualquiera de los 52 canales inferiores, sobre las métricas superiores o directamente sobre los paneles solares, radiadores o módulos en la vista 3D para ver su explicación física y su evolución temporal en vivo.
+        Pincha sobre cualquiera de los canales inferiores, sobre la tripulación a bordo, sobre las métricas superiores o directamente sobre los paneles solares, radiadores o módulos en la vista 3D para ver su explicación física y su evolución temporal en vivo.
       </div>
       <div id="sparkline-container" style="display:none;">
         <div style="font-size:0.72rem; color:var(--muted); margin-bottom:4px;">EVOLUCIÓN EN VIVO (ÚLTIMOS 3 MINUTOS)</div>
@@ -431,9 +492,10 @@
     let channelCatalog = {};
     const historyBuffer = {}; // pui -> [{ t, v }] (max 180 puntos)
     let latestData = null;
-    let selectedInspector = { type: 'welcome' }; // { type: 'pui', pui } | { type: 'concept', key } | { type: 'part', part }
+    let selectedInspector = { type: 'welcome' }; // { type: 'pui', pui } | { type: 'concept', key } | { type: 'part', part } | { type: 'crew', member }
     let searchQuery = '';
     let followISS = true;
+    let lastCrewRenderKey = '';
 
     const CONCEPT_EXPLANATIONS = {
       signal: {
@@ -491,6 +553,7 @@
 
     document.getElementById('channel-search').addEventListener('input', (e) => {
       searchQuery = e.target.value.trim().toLowerCase();
+      lastCrewRenderKey = '';
       if (latestData) renderTelemetry(latestData);
     });
 
@@ -499,6 +562,8 @@
     document.getElementById('btn-close-insp').addEventListener('click', () => {
       wrapperEl.classList.add('inspector-closed');
       selectedInspector = { type: 'none' };
+      lastCrewRenderKey = '';
+      if (latestData) renderCrewSection(latestData.crew);
     });
 
     function openPuiInspector(pui) {
@@ -520,6 +585,14 @@
       updateInspectorUI();
     }
 
+    function openCrewInspector(member) {
+      wrapperEl.classList.remove('inspector-closed');
+      selectedInspector = { type: 'crew', member };
+      lastCrewRenderKey = '';
+      if (latestData) renderCrewSection(latestData.crew);
+      updateInspectorUI();
+    }
+
     // Conectar clics en el HUD superior
     document.querySelectorAll('[data-explain]').forEach(el => {
       el.addEventListener('click', () => openConceptInspector(el.dataset.explain));
@@ -527,6 +600,28 @@
     document.querySelectorAll('[data-pui]').forEach(el => {
       el.addEventListener('click', () => openPuiInspector(el.dataset.pui));
     });
+    document.getElementById('hud-crew-metric').addEventListener('click', () => {
+      switchTab('CREW');
+      if (latestData?.crew?.crew?.length) {
+        openCrewInspector(latestData.crew.crew[0]);
+      }
+    });
+
+    async function forceRefreshCrew(btnEl) {
+      if (btnEl) btnEl.disabled = true;
+      try {
+        const res = await fetch('/crew?refresh=true');
+        if (res.ok && latestData) {
+          latestData.crew = await res.json();
+          lastCrewRenderKey = '';
+          renderCrewSection(latestData.crew);
+        }
+      } catch (err) {
+        console.error('Error actualizando tripulación:', err);
+      } finally {
+        if (btnEl) btnEl.disabled = false;
+      }
+    }
 
     function updateInspectorUI() {
       if (!latestData || selectedInspector.type === 'none' || selectedInspector.type === 'welcome') return;
@@ -584,6 +679,29 @@
           const btn = document.createElement('button');
           btn.className = 'chip-btn';
           const vTxt = ch.value !== null ? `${Number(ch.value).toFixed(2)} ${ch.unit}` : '--';
+          btn.textContent = `${ch.name}: ${vTxt}`;
+          btn.onclick = () => openPuiInspector(pui);
+          relContainer.appendChild(btn);
+        });
+      } else if (selectedInspector.type === 'crew') {
+        const m = selectedInspector.member;
+        titleEl.textContent = m.name;
+        subEl.textContent = `${m.agency}  •  ${m.expedition}`;
+        valBox.style.display = 'flex';
+        valEl.textContent = m.role;
+        nomEl.textContent = 'Estado: En órbita (ISS)';
+        descEl.textContent = `Tripulante asignado a ${m.expedition} representando a ${m.agency}. Los datos del manifiesto proceden de Launch Library 2 (The Space Devs) con caché local persistente cada 6 horas.`;
+        sparkWrap.style.display = 'none';
+
+        relWrap.style.display = 'block';
+        const relContainer = document.getElementById('insp-related');
+        relContainer.innerHTML = '';
+        ['USLAB000058', 'USLAB000053', 'USLAB000055'].forEach(pui => {
+          const ch = latestData.channels[pui];
+          if (!ch) return;
+          const btn = document.createElement('button');
+          btn.className = 'chip-btn';
+          const vTxt = ch.value !== null ? `${Number(ch.value).toFixed(1)} ${ch.unit}` : '--';
           btn.textContent = `${ch.name}: ${vTxt}`;
           btn.onclick = () => openPuiInspector(pui);
           relContainer.appendChild(btn);
@@ -708,7 +826,7 @@
       fillOpacity: 0.08
     }).addTo(map);
 
-    const pastPolyline = L.polyline([], { color: '#38bdf8', weight: 2.5 }).addTo(map);
+    const pastGroup = L.layerGroup().addTo(map);
     const futureGroup = L.layerGroup().addTo(map);
     const terminatorLayer = L.polygon([], {
       color: 'transparent',
@@ -942,7 +1060,7 @@
       title: 'Módulos Presurizados (US Lab, Node 3, Quest)',
       subsystem: 'ECLSS',
       desc: 'Volumen habitable de la estación (~916 m³) mantenido a 1 atmósfera terrestre. Aloja los laboratorios científicos, los sistemas de soporte vital (OGS/WPA) y la esclusa Quest para caminatas espaciales.',
-      puis: ['USLAB000053', 'USLAB000054', 'USLAB000055', 'USLAB000057', 'AIRLOCK000049', 'USLAB000058']
+      puis: ['USLAB000053', 'USLAB000054', 'USLAB000055', 'USLAB000059', 'AIRLOCK000049', 'USLAB000058']
     };
 
     const spine = registerClickable(
@@ -966,7 +1084,7 @@
         title: 'Estructura Central ITS y Giroscopios CMG',
         subsystem: 'GNC',
         desc: 'Viga estructural integrada de 109 metros que soporta los paneles solares, radiadores y los 4 Giroscopios de Control de Momento (CMGs) encargados de mantener la actitud de la ISS sin consumir propelente.',
-        puis: ['USLAB000029', 'USLAB000010', 'USLAB000025', 'USLAB000026', 'USLAB000012']
+        puis: ['USLAB000011', 'USLAB000010', 'USLAB000001', 'USLAB000002', 'USLAB000012']
       }
     );
     mainTruss.position.set(0.3, 0.35, 0);
@@ -978,7 +1096,7 @@
         title: 'Radiador Térmico Estribor (TRRJ)',
         subsystem: 'TCS',
         desc: 'Paneles radiadores por los que circula amoníaco líquido para disipar al espacio mediante radiación infrarroja el calor generado por los ordenadores y la tripulación.',
-        puis: ['S1000004', 'S1000001']
+        puis: ['S0000001', 'S1000001']
       }
     );
     trrjStbd.position.set(-0.4, 0.35, 1.5);
@@ -989,7 +1107,7 @@
         title: 'Radiador Térmico Babor (TRRJ)',
         subsystem: 'TCS',
         desc: 'Paneles radiadores del bucle térmico B (babor), orientados de canto respecto al Sol para evitar sobrecalentamiento.',
-        puis: ['P1000004', 'P1000001']
+        puis: ['S0000002', 'P1000001']
       }
     );
     trrjPort.position.set(-0.4, 0.35, -1.5);
@@ -1109,7 +1227,95 @@
     }
     animate3D();
 
-    // --- 5. RECEPCIÓN WEBSOCKET Y ACTUALIZACIÓN DE INTERFAZ ---
+    // --- 5. RENDERIZADO DE TRIPULACIÓN (CREW) ---
+    function renderCrewSection(crewState) {
+      const count = crewState && typeof crewState.count === 'number' ? crewState.count : '--';
+      document.getElementById('hud-crew').textContent = count === '--' ? '-- pers.' : `${count} pers.`;
+      document.getElementById('tab-crew-count').textContent = count;
+
+      const selectedId = selectedInspector.type === 'crew' ? selectedInspector.member?.id : null;
+      const renderKey = `${crewState?.updated_at || 'none'}|${crewState?.stale}|${count}|${searchQuery}|${selectedId}`;
+      if (renderKey === lastCrewRenderKey) return;
+      lastCrewRenderKey = renderKey;
+
+      const widgetsEl = document.getElementById('crew-widgets');
+      const gridEl = document.getElementById('grid-CREW');
+
+      if (!crewState || !Array.isArray(crewState.crew)) {
+        widgetsEl.innerHTML = `<div class="summary-card"><div class="title">ESTADO MANIFIESTO</div><div class="val">Esperando API...</div></div>`;
+        gridEl.innerHTML = '';
+        return;
+      }
+
+      const expText = (crewState.expeditions || []).join(' / ') || 'ISS';
+      const sourceStatus = crewState.stale ? 'Caché local (respaldo)' : 'Launch Library 2 (OK)';
+
+      widgetsEl.replaceChildren();
+      widgetsEl.innerHTML = `
+        <div class="summary-card"><div class="title">A BORDO AHORA</div><div class="val">${crewState.count} tripulantes</div></div>
+        <div class="summary-card"><div class="title">EXPEDICIÓN ACTIVA</div><div class="val">${expText}</div></div>
+        <div class="summary-card"><div class="title">FUENTE DE DATOS</div><div class="val">${sourceStatus}</div></div>
+      `;
+
+      const refreshBtn = document.createElement('button');
+      refreshBtn.className = 'refresh-crew-btn';
+      refreshBtn.textContent = 'Actualizar API';
+      refreshBtn.addEventListener('click', () => forceRefreshCrew(refreshBtn));
+      widgetsEl.appendChild(refreshBtn);
+
+      gridEl.replaceChildren();
+      const filteredCrew = crewState.crew.filter(m => {
+        if (!searchQuery) return true;
+        return (
+          m.name.toLowerCase().includes(searchQuery) ||
+          m.role.toLowerCase().includes(searchQuery) ||
+          m.agency.toLowerCase().includes(searchQuery) ||
+          m.expedition.toLowerCase().includes(searchQuery)
+        );
+      });
+
+      if (filteredCrew.length === 0) {
+        gridEl.innerHTML = `<div style="color:var(--muted); font-size:0.82rem;">Ningún tripulante coincide con "${searchQuery}".</div>`;
+        return;
+      }
+
+      filteredCrew.forEach(member => {
+        const card = document.createElement('div');
+        const isSel = selectedInspector.type === 'crew' && selectedInspector.member?.id === member.id;
+        card.className = 'crew-card' + (isSel ? ' selected' : '');
+
+        const top = document.createElement('div');
+        top.className = 'crew-top';
+
+        const nameEl = document.createElement('span');
+        nameEl.className = 'crew-name';
+        nameEl.textContent = member.name;
+
+        const agencyEl = document.createElement('span');
+        agencyEl.className = 'crew-agency';
+        agencyEl.textContent = member.agency;
+
+        top.append(nameEl, agencyEl);
+
+        const roleEl = document.createElement('div');
+        const roleLower = (member.role || '').toLowerCase();
+        roleEl.className =
+          'crew-role' +
+          (roleLower.includes('commander') ? ' commander' : '') +
+          (roleLower.includes('pilot') ? ' pilot' : '');
+        roleEl.textContent = member.role;
+
+        const expEl = document.createElement('div');
+        expEl.className = 'crew-exp';
+        expEl.textContent = member.expedition;
+
+        card.append(top, roleEl, expEl);
+        card.addEventListener('click', () => openCrewInspector(member));
+        gridEl.appendChild(card);
+      });
+    }
+
+    // --- 6. RECEPCIÓN WEBSOCKET Y ACTUALIZACIÓN DE INTERFAZ ---
     const DEG2RAD = Math.PI / 180;
     let firstFixCentered = false;
 
@@ -1146,11 +1352,25 @@
       document.getElementById('hud-power').textContent = `${data.total_power_kw.toFixed(2)} kW`;
       document.getElementById('hud-utc').textContent = data.timestamp_utc.slice(11, 19);
 
+      renderCrewSection(data.crew);
+
       if (o.earth_center_dist_km > 6000) {
         issMarker.setLatLng([o.lat, o.lon]);
         footprintCircle.setLatLng([o.lat, o.lon]);
         footprintCircle.setRadius(o.footprint_radius_m);
-        pastPolyline.setLatLngs(o.past_trail);
+        pastGroup.clearLayers();
+        const pastSegs = [[]];
+        o.past_trail.forEach((pt, idx) => {
+          if (idx > 0 && Math.abs(pt[1] - o.past_trail[idx - 1][1]) > 180) {
+            pastSegs.push([]);
+          }
+          pastSegs[pastSegs.length - 1].push(pt);
+        });
+        pastSegs.forEach(seg => {
+          if (seg.length > 1) {
+            L.polyline(seg, { color: '#38bdf8', weight: 2.5 }).addTo(pastGroup);
+          }
+        });
 
         futureGroup.clearLayers();
         o.predicted_orbit_segments.forEach(seg => {
@@ -1190,12 +1410,12 @@
       sunLight.position.copy(sunVec).multiplyScalar(20);
 
       const ch = data.channels;
-      const cmgStates = ['USLAB000025', 'USLAB000026', 'USLAB000027', 'USLAB000028']
+      const cmgStates = ['USLAB000001', 'USLAB000002', 'USLAB000003', 'USLAB000004']
         .map((id, i) => `CMG-${i + 1}: ${ch[id]?.value === 1 ? 'ON' : (ch[id]?.value ?? '--')}`)
         .join(' | ');
       document.getElementById('gnc-widgets').innerHTML = `
         <div class="summary-card"><div class="title">GIROSCOPIOS CMG</div><div class="val">${cmgStates}</div></div>
-        <div class="summary-card"><div class="title">SATURACIÓN MOMENTO</div><div class="val">${ch.USLAB000029?.value ?? '--'} %</div></div>
+        <div class="summary-card"><div class="title">SATURACIÓN MOMENTO</div><div class="val">${ch.USLAB000011?.value ?? '--'} %</div></div>
       `;
 
       const pw = data.power_channels_w;

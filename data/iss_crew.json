@@ -1,0 +1,66 @@
+{
+  "count": 7,
+  "expeditions": [
+    "Expedition 75"
+  ],
+  "crew": [
+    {
+      "id": 650,
+      "name": "Pyotr Dubrov",
+      "role": "Commander",
+      "agency": "Russian Federal Space Agency (ROSCOSMOS)",
+      "expedition": "Expedition 75",
+      "priority": 0
+    },
+    {
+      "id": 713,
+      "name": "Anil Menon",
+      "role": "Flight Engineer",
+      "agency": "National Aeronautics and Space Administration",
+      "expedition": "Expedition 75",
+      "priority": 2
+    },
+    {
+      "id": 649,
+      "name": "Anna Kikina",
+      "role": "Flight Engineer",
+      "agency": "Russian Federal Space Agency (ROSCOSMOS)",
+      "expedition": "Expedition 75",
+      "priority": 2
+    },
+    {
+      "id": 582,
+      "name": "Jessica Watkins",
+      "role": "Flight Engineer",
+      "agency": "National Aeronautics and Space Administration",
+      "expedition": "Expedition 75",
+      "priority": 2
+    },
+    {
+      "id": 642,
+      "name": "Joshua Kutryk",
+      "role": "Flight Engineer",
+      "agency": "Canadian Space Agency",
+      "expedition": "Expedition 75",
+      "priority": 2
+    },
+    {
+      "id": 710,
+      "name": "Luke Delaney",
+      "role": "Flight Engineer",
+      "agency": "National Aeronautics and Space Administration",
+      "expedition": "Expedition 75",
+      "priority": 2
+    },
+    {
+      "id": 915,
+      "name": "Sergey Teteryatnikov",
+      "role": "Flight Engineer",
+      "agency": "Russian Federal Space Agency (ROSCOSMOS)",
+      "expedition": "Expedition 75",
+      "priority": 2
+    }
+  ],
+  "updated_at": "2026-11-25T13:02:37.430111+00:00",
+  "stale": false
+}

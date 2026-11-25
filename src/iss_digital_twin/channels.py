@@ -326,9 +326,9 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
     # TCS - Control Térmico
     "S1000001": {
         "name": "Bucle Térmico A (Amoníaco)",
-        "unit": "kg/hr",
+        "unit": "kg/",
         "subsystem": "TCS",
-        "nominal": "3.000 – 4.200 kg/hr",
+        "nominal": "3.000 – 4.200 kg/h",
         "desc": "Caudal de amoníaco anhidro líquido que circula por el circuito externo de estribor recogiendo calor de los equipos internos para expulsarlo al espacio.",
     },
     "S0000001": {
@@ -340,9 +340,9 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
     },
     "P1000001": {
         "name": "Bucle Térmico B (Amoníaco)",
-        "unit": "kg/hr",
+        "unit": "kg/h",
         "subsystem": "TCS",
-        "nominal": "3.000 – 4.200 kg/hr",
+        "nominal": "3.000 – 4.200 kg/h",
         "desc": "Caudal de amoníaco líquido en el circuito externo de babor (EATCS Loop B).",
     },
     "S0000002": {
