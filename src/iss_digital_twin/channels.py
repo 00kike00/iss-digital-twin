@@ -13,10 +13,10 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
     # Sistema / Enlace
     "TIME_000001": {
         "name": "GMT / Estado Enlace",
-        "unit": "s",
+        "unit": "h",
         "subsystem": "SYS",
-        "nominal": "AOS activo (Status != 24)",
-        "desc": "Reloj maestro de a bordo (GMT) y estado de cobertura con la red de satélites TDRS. Cuando Status.Class vale 24 (LOS), la ISS está fuera de cobertura y los datos se congelan hasta recuperar señal.",
+        "nominal": "0.0 – 24.0 h (Status != 24)",
+        "desc": "Reloj maestro de a bordo (GMT en horas decimales del día) y estado de cobertura con la red TDRS. Cuando Status.Class vale 24 (LOS), la ISS está sin enlace y los datos se congelan.",
     },
 
     # GNC - Órbita J2000 ECI
@@ -62,95 +62,123 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "nominal": "-6.1 a +6.1 km/s",
         "desc": "Componente Z (norte-sur) de la velocidad orbital inercial. Cruza por cero en los puntos más septentrional y meridional de cada órbita.",
     },
+    "USLAB000039": {
+        "name": "Masa Total Estación",
+        "unit": "kg",
+        "subsystem": "GNC",
+        "nominal": "450.000 – 480.000 kg",
+        "desc": "Masa inercial total estimada de la ISS. Cambia en escalones bruscos cuando se acopla o desacopla una nave de carga o tripulación.",
+    },
 
     # GNC - Actitud y Control
     "USLAB000018": {
-        "name": "Cuaternión Q0 (Escalar)",
+        "name": "Cuaternión LVLH Q0 (Escalar)",
         "unit": "-",
         "subsystem": "GNC",
         "nominal": "-1.0 a +1.0 (||Q|| = 1)",
-        "desc": "Parte escalar (w) del cuaternión unitario que transforma vectores del marco inercial J2000 al marco estructural de la estación sin singularidades (gimbal lock).",
+        "desc": "Parte escalar (w) del cuaternión unitario que transforma vectores del marco orbital local LVLH al marco estructural de la estación sin singularidades (gimbal lock).",
     },
     "USLAB000019": {
-        "name": "Cuaternión Q1 (X)",
+        "name": "Cuaternión LVLH Q1 (X)",
         "unit": "-",
         "subsystem": "GNC",
         "nominal": "-1.0 a +1.0",
-        "desc": "Primera componente vectorial (i) del cuaternión de actitud J2000 -> Cuerpo de la ISS.",
+        "desc": "Primera componente vectorial (i) del cuaternión de actitud LVLH -> Cuerpo de la ISS.",
     },
     "USLAB000020": {
-        "name": "Cuaternión Q2 (Y)",
+        "name": "Cuaternión LVLH Q2 (Y)",
         "unit": "-",
         "subsystem": "GNC",
         "nominal": "-1.0 a +1.0",
-        "desc": "Segunda componente vectorial (j) del cuaternión de actitud J2000 -> Cuerpo de la ISS.",
+        "desc": "Segunda componente vectorial (j) del cuaternión de actitud LVLH -> Cuerpo de la ISS.",
     },
     "USLAB000021": {
-        "name": "Cuaternión Q3 (Z)",
+        "name": "Cuaternión LVLH Q3 (Z)",
         "unit": "-",
         "subsystem": "GNC",
         "nominal": "-1.0 a +1.0",
-        "desc": "Tercera componente vectorial (k) del cuaternión de actitud J2000 -> Cuerpo de la ISS.",
+        "desc": "Tercera componente vectorial (k) del cuaternión de actitud LVLH -> Cuerpo de la ISS.",
     },
     "USLAB000022": {
-        "name": "Vel. Angular Roll (X)",
+        "name": "Error Actitud Roll (X)",
+        "unit": "deg",
+        "subsystem": "GNC",
+        "nominal": "0.0° (±1.0°)",
+        "desc": "Desviación angular en alabeo (eje longitudinal X) entre la actitud real de la estación y la consigna del ordenador de guiado.",
+    },
+    "USLAB000023": {
+        "name": "Error Actitud Pitch (Y)",
+        "unit": "deg",
+        "subsystem": "GNC",
+        "nominal": "0.0° (±1.0°)",
+        "desc": "Desviación angular en cabeceo (eje transversal Y) respecto a la actitud comandada.",
+    },
+    "USLAB000024": {
+        "name": "Error Actitud Yaw (Z)",
+        "unit": "deg",
+        "subsystem": "GNC",
+        "nominal": "0.0° (±1.0°)",
+        "desc": "Desviación angular en guiñada (eje Nadir-Cenit Z) respecto a la actitud comandada.",
+    },
+    "USLAB000025": {
+        "name": "Vel. Angular Inercial X (Roll)",
         "unit": "deg/s",
         "subsystem": "GNC",
         "nominal": "~0.000 deg/s (±0.02)",
-        "desc": "Velocidad de alabeo alrededor del eje longitudinal (proa-popa) en marco cuerpo. En vuelo nominal LVLH es prácticamente cero.",
+        "desc": "Velocidad angular inercial alrededor del eje longitudinal X en marco cuerpo. En vuelo nominal LVLH es prácticamente cero.",
     },
-    "USLAB000023": {
-        "name": "Vel. Angular Pitch (Y)",
+    "USLAB000026": {
+        "name": "Vel. Angular Inercial Y (Pitch)",
         "unit": "deg/s",
         "subsystem": "GNC",
         "nominal": "~ -0.065 deg/s",
-        "desc": "Velocidad de cabeceo alrededor del eje transversal (babor-estribor). Para mantener la panza apuntando siempre a la Tierra (LVLH), la ISS rota 360° cada 92 min (~0.065°/s).",
+        "desc": "Velocidad angular inercial alrededor del eje transversal Y. Para mantener la panza apuntando siempre a la Tierra (LVLH), la ISS rota 360° cada 92 min (~0.065°/s).",
     },
-    "USLAB000024": {
-        "name": "Vel. Angular Yaw (Z)",
+    "USLAB000027": {
+        "name": "Vel. Angular Inercial Z (Yaw)",
         "unit": "deg/s",
         "subsystem": "GNC",
         "nominal": "~0.000 deg/s (±0.02)",
-        "desc": "Velocidad de guiñada alrededor del eje Nadir-Cenit. Aumenta temporalmente durante maniobras de acoplamiento o cambios de actitud (TEA).",
+        "desc": "Velocidad angular inercial alrededor del eje Z. Aumenta temporalmente durante maniobras de acoplamiento o cambios de actitud (TEA).",
     },
     "USLAB000012": {
         "name": "Modo Control Actitud",
         "unit": "code",
         "subsystem": "GNC",
-        "nominal": "LVLH / TEA",
-        "desc": "Estado lógico del ordenador de guiado: indica si la estación mantiene orientación fija respecto a la Tierra (LVLH), equilibrio de par gravitatorio (TEA) o deriva libre.",
+        "nominal": "3 (Attitude Hold) / 6 (TEA)",
+        "desc": "Código numérico del modo GNC: indica si la estación mantiene orientación fija (Attitude Hold), maniobra, equilibrio de par gravitatorio (TEA) o deriva libre (Free Drift).",
     },
 
     # GNC - Giroscopios CMG
-    "USLAB000025": {
+    "USLAB000001": {
         "name": "CMG-1 Estado",
         "unit": "state",
         "subsystem": "GNC",
         "nominal": "1 (Online)",
         "desc": "Estado operativo del Giroscopio de Control de Momento #1. Volantes de inercia de 100 kg girando a 6.600 rpm que controlan la actitud usando solo electricidad, sin gastar combustible.",
     },
-    "USLAB000026": {
+    "USLAB000002": {
         "name": "CMG-2 Estado",
         "unit": "state",
         "subsystem": "GNC",
         "nominal": "1 (Online)",
         "desc": "Estado operativo del Giroscopio de Control de Momento #2. La ISS necesita al menos 3 de los 4 CMGs activos para mantener control completo en los tres ejes.",
     },
-    "USLAB000027": {
+    "USLAB000003": {
         "name": "CMG-3 Estado",
         "unit": "state",
         "subsystem": "GNC",
         "nominal": "1 (Online)",
         "desc": "Estado operativo del Giroscopio de Control de Momento #3 situado en la viga central Z1.",
     },
-    "USLAB000028": {
+    "USLAB000004": {
         "name": "CMG-4 Estado",
         "unit": "state",
         "subsystem": "GNC",
         "nominal": "1 (Online)",
         "desc": "Estado operativo del Giroscopio de Control de Momento #4.",
     },
-    "USLAB000029": {
+    "USLAB000011": {
         "name": "CMG Saturación Momento",
         "unit": "%",
         "subsystem": "GNC",
@@ -184,56 +212,56 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "name": "Panel Solar 1A (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 1A (estribor interior superior). Ajusta la inclinación estacional del Sol (ángulo beta) o pone el ala de canto en eclipse para reducir resistencia aerodinámica.",
     },
     "S4000008": {
         "name": "Panel Solar 3A (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 3A (estribor interior inferior).",
     },
     "S6000007": {
         "name": "Panel Solar 1B (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 1B (estribor exterior superior).",
     },
     "S6000008": {
         "name": "Panel Solar 3B (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 3B (estribor exterior inferior).",
     },
     "P4000007": {
         "name": "Panel Solar 2A (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 2A (babor interior superior).",
     },
     "P4000008": {
         "name": "Panel Solar 4A (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 4A (babor interior inferior).",
     },
     "P6000007": {
         "name": "Panel Solar 2B (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 2B (babor exterior superior).",
     },
     "P6000008": {
         "name": "Panel Solar 4B (BGA)",
         "unit": "deg",
         "subsystem": "EPS",
-        "nominal": "-180° a +180°",
+        "nominal": "0° – 360°",
         "desc": "Gimbal beta del ala solar 4B (babor exterior inferior).",
     },
 
@@ -246,11 +274,11 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "desc": "Tensión continua del bus primario 1A. Sube hacia ~160–175 V bajo luz solar directa y cae hacia ~135–145 V durante los 37 minutos de eclipse al tirar de baterías de ion-litio.",
     },
     "S4000002": {
-        "name": "Canal 1A Corriente",
+        "name": "Canal 1A Corriente (Sin telemetría viva)",
         "unit": "A",
         "subsystem": "EPS",
-        "nominal": "0 – 90 A",
-        "desc": "Intensidad de corriente generada por el ala solar 1A. Cae a ~0 A al entrar en la sombra de la Tierra.",
+        "nominal": "0 A (canal inactivo)",
+        "desc": "Intensidad de corriente del ala solar 1A. NASA no publica telemetría activa en este PUI (permanece en 0 A).",
     },
     "S4000004": {
         "name": "Canal 3A Voltaje",
@@ -260,11 +288,11 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "desc": "Tensión continua del bus primario 3A (estribor).",
     },
     "S4000005": {
-        "name": "Canal 3A Corriente",
+        "name": "Canal 3A Corriente (Sin telemetría viva)",
         "unit": "A",
         "subsystem": "EPS",
-        "nominal": "0 – 90 A",
-        "desc": "Intensidad de corriente del ala solar 3A.",
+        "nominal": "0 A (canal inactivo)",
+        "desc": "Intensidad de corriente del ala solar 3A (permanece en 0 A en el feed público).",
     },
     "P4000001": {
         "name": "Canal 2A Voltaje",
@@ -274,11 +302,11 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "desc": "Tensión continua del bus primario 2A (babor).",
     },
     "P4000002": {
-        "name": "Canal 2A Corriente",
+        "name": "Canal 2A Corriente (Sin telemetría viva)",
         "unit": "A",
         "subsystem": "EPS",
-        "nominal": "0 – 90 A",
-        "desc": "Intensidad de corriente del ala solar 2A.",
+        "nominal": "0 A (canal inactivo)",
+        "desc": "Intensidad de corriente del ala solar 2A (permanece en 0 A en el feed público).",
     },
     "P4000004": {
         "name": "Canal 4A Voltaje",
@@ -288,11 +316,11 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "desc": "Tensión continua del bus primario 4A (babor).",
     },
     "P4000005": {
-        "name": "Canal 4A Corriente",
+        "name": "Canal 4A Corriente (Sin telemetría viva)",
         "unit": "A",
         "subsystem": "EPS",
-        "nominal": "0 – 90 A",
-        "desc": "Intensidad de corriente del ala solar 4A.",
+        "nominal": "0 A (canal inactivo)",
+        "desc": "Intensidad de corriente del ala solar 4A (permanece en 0 A en el feed público).",
     },
 
     # TCS - Control Térmico
@@ -303,7 +331,7 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "nominal": "3.000 – 4.200 kg/hr",
         "desc": "Caudal de amoníaco anhidro líquido que circula por el circuito externo de estribor recogiendo calor de los equipos internos para expulsarlo al espacio.",
     },
-    "S1000004": {
+    "S0000001": {
         "name": "Radiador Estribor (TRRJ)",
         "unit": "deg",
         "subsystem": "TCS",
@@ -317,15 +345,15 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "nominal": "3.000 – 4.200 kg/hr",
         "desc": "Caudal de amoníaco líquido en el circuito externo de babor (EATCS Loop B).",
     },
-    "P1000004": {
+    "S0000002": {
         "name": "Radiador Babor (TRRJ)",
         "unit": "deg",
         "subsystem": "TCS",
         "nominal": "-180° a +180°",
-        "desc": "Ángulo de orientación de los paneles radiadores térmicos del lado de babor.",
+        "desc": "Ángulo de orientación de los paneles radiadores térmicos del lado de babor (TRRJ Port).",
     },
 
-    # ECLSS - Soporte Vital y Masa
+    # ECLSS - Soporte Vital
     "USLAB000058": {
         "name": "Presión Cabina US Lab",
         "unit": "mmHg",
@@ -360,13 +388,6 @@ ISS_CHANNELS: Dict[str, ChannelMeta] = {
         "subsystem": "ECLSS",
         "nominal": "1.5 – 4.5 mmHg",
         "desc": "Nivel de dióxido de carbono exhalado por la tripulación. Los depuradores CDRA lo mantienen por debajo de ~5 mmHg.",
-    },
-    "USLAB000039": {
-        "name": "Masa Total Estación",
-        "unit": "kg",
-        "subsystem": "ECLSS",
-        "nominal": "415.000 – 455.000 kg",
-        "desc": "Masa inercial total estimada de la ISS. Cambia en escalones bruscos cuando se acopla o desacopla una nave de carga o tripulación.",
     },
     "AIRLOCK000049": {
         "name": "Presión Esclusa Quest",
