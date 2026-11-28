@@ -1,0 +1,57 @@
+pui,subsystem,name,unit,method,muestras,nominal_calibrado,p01,p05,p50,p95,p99
+TIME_000001,SYS,GMT / Estado Enlace,GMT,discreto_estados,1591829,Monotónico 32 Hz (28567268316 – 28652879637 ticks),,,,,
+USLAB000032,GNC,Posición X (J2000),km,ciclico_vectorial,7374,"Envolvente [-6197.78, 6222.30] km",-6197.782,,537.7946,,6222.3019
+USLAB000033,GNC,Posición Y (J2000),km,ciclico_vectorial,7374,"Envolvente [-5213.33, 5247.62] km",-5213.3303,,429.3186,,5247.621
+USLAB000034,GNC,Posición Z (J2000),km,ciclico_vectorial,7374,"Envolvente [-5328.42, 5311.87] km",-5328.4239,,-75.3486,,5311.8713
+USLAB000035,GNC,Velocidad Vx (J2000),km/s,ciclico_vectorial,7374,"Envolvente [-6.99, 7.02] km/s",-6.9916,,-0.3154,,7.0196
+USLAB000036,GNC,Velocidad Vy (J2000),km/s,ciclico_vectorial,7374,"Envolvente [-5.89, 5.91] km/s",-5.8945,,0.1367,,5.9142
+USLAB000037,GNC,Velocidad Vz (J2000),km/s,ciclico_vectorial,7374,"Envolvente [-6.00, 6.00] km/s",-6.0006,,-0.6881,,6.0036
+USLAB000039,GNC,Masa Total Estación,kg,percentil_P05_P95,48,472008.34 – 472008.34 kg,472008.3438,472008.3438,472008.3438,472008.3438,472008.3438
+USLAB000018,GNC,Cuaternión LVLH Q0 (Escalar),-,ciclico_vectorial,59007,"Envolvente [1.00, 1.00] -",0.9969,,0.9972,,0.9979
+USLAB000019,GNC,Cuaternión LVLH Q1 (X),-,ciclico_vectorial,71975,"Envolvente [0.00, 0.01] -",0.0021,,0.0059,,0.0095
+USLAB000020,GNC,Cuaternión LVLH Q2 (Y),-,ciclico_vectorial,71857,"Envolvente [-0.07, -0.06] -",-0.0716,,-0.0657,,-0.0554
+USLAB000021,GNC,Cuaternión LVLH Q3 (Z),-,ciclico_vectorial,71821,"Envolvente [-0.04, -0.03] -",-0.0356,,-0.0343,,-0.0322
+USLAB000022,GNC,Error Actitud Roll (X),deg,percentil_P05_P95,71973,-0.23 – 0.32 deg,-0.3707,-0.2315,0.0262,0.3184,0.3466
+USLAB000023,GNC,Error Actitud Pitch (Y),deg,percentil_P05_P95,71956,-0.25 – 0.05 deg,-0.6654,-0.2511,-0.1127,0.0548,0.7036
+USLAB000024,GNC,Error Actitud Yaw (Z),deg,percentil_P05_P95,71961,-0.04 – 0.05 deg,-0.0978,-0.0426,0.0011,0.0527,0.2198
+USLAB000025,GNC,Vel. Angular Inercial X (Roll),deg/s,percentil_P05_P95,71973,0.00 – 0.00 deg/s,0.004,0.0041,0.0045,0.0048,0.0049
+USLAB000026,GNC,Vel. Angular Inercial Y (Pitch),deg/s,percentil_P05_P95,71983,-0.07 – -0.06 deg/s,-0.0656,-0.065,-0.0644,-0.0638,-0.0632
+USLAB000027,GNC,Vel. Angular Inercial Z (Yaw),deg/s,percentil_P05_P95,71973,0.00 – 0.00 deg/s,-0.0001,0.0,0.0005,0.0009,0.0011
+USLAB000012,GNC,Modo Control Actitud,code,discreto_estados,62,Estados: 5 (100.0%),,,,,
+USLAB000001,GNC,CMG-1 Estado,state,discreto_estados,61,Estados: 1 (100.0%),,,,,
+USLAB000002,GNC,CMG-2 Estado,state,discreto_estados,61,Estados: 1 (100.0%),,,,,
+USLAB000003,GNC,CMG-3 Estado,state,discreto_estados,61,Estados: 1 (100.0%),,,,,
+USLAB000004,GNC,CMG-4 Estado,state,discreto_estados,61,Estados: 1 (100.0%),,,,,
+USLAB000009,GNC,CMG Momento Acumulado,N·m·s,percentil_P05_P95,71697,1233.72 – 6392.29 N·m·s,895.4563,1233.7151,3203.648,6392.2937,11934.5864
+USLAB000010,GNC,CMG Saturación Momento,%,percentil_P05_P95,71682,4.66 – 24.13 %,3.3829,4.6616,12.1038,24.1303,45.0838
+S0000003,EPS,SARJ Estribor (Starboard),deg,ciclico_vectorial,71473,"Envolvente [0.00, 360.00] deg",0.0042,,180.8557,,359.9987
+S0000004,EPS,SARJ Babor (Port),deg,ciclico_vectorial,71589,"Envolvente [0.00, 360.00] deg",0.0018,,178.8867,,359.9963
+S4000007,EPS,Panel Solar 1A (BGA),deg,ciclico_vectorial,19015,"Envolvente [125.57, 240.71] deg",125.5737,,169.4531,,240.7104
+S4000008,EPS,Panel Solar 3A (BGA),deg,ciclico_vectorial,20246,"Envolvente [119.24, 234.57] deg",119.2401,,190.4095,,234.5691
+S6000007,EPS,Panel Solar 1B (BGA),deg,ciclico_vectorial,20111,"Envolvente [125.43, 240.56] deg",125.4309,,169.552,,240.5566
+S6000008,EPS,Panel Solar 3B (BGA),deg,ciclico_vectorial,20117,"Envolvente [119.36, 234.80] deg",119.3555,,190.6677,,234.7998
+P4000007,EPS,Panel Solar 2A (BGA),deg,ciclico_vectorial,14452,"Envolvente [0.06, 359.85] deg",0.0604,,10.6403,,359.8462
+P4000008,EPS,Panel Solar 4A (BGA),deg,ciclico_vectorial,15149,"Envolvente [0.15, 359.94] deg",0.1483,,349.3213,,359.9396
+P6000007,EPS,Panel Solar 2B (BGA),deg,ciclico_vectorial,16505,"Envolvente [0.12, 359.96] deg",0.1154,,10.9863,,359.9561
+P6000008,EPS,Panel Solar 4B (BGA),deg,ciclico_vectorial,16938,"Envolvente [0.08, 359.92] deg",0.0824,,345.1959,,359.9176
+S4000001,EPS,Canal 1A Voltaje,V,percentil_P05_P95,3056,151.25 – 160.94 V,151.1938,151.2451,151.8091,160.9351,161.2427
+S4000004,EPS,Canal 3A Voltaje,V,percentil_P05_P95,3427,151.19 – 160.37 V,151.1426,151.1938,151.9629,160.3711,160.4224
+S6000001,EPS,Canal 1B Voltaje,V,percentil_P05_P95,3143,151.25 – 160.73 V,151.2451,151.2451,151.8604,160.73,160.8325
+S6000004,EPS,Canal 3B Voltaje,V,percentil_P05_P95,4908,151.19 – 160.37 V,151.1426,151.1938,151.6553,160.3711,160.4736
+P4000001,EPS,Canal 2A Voltaje,V,percentil_P05_P95,3149,151.04 – 160.52 V,151.04,151.04,151.6553,160.5249,160.6274
+P4000004,EPS,Canal 4A Voltaje,V,percentil_P05_P95,3990,151.25 – 160.52 V,151.2451,151.2451,151.7578,160.5249,161.0889
+P6000001,EPS,Canal 2B Voltaje,V,percentil_P05_P95,3040,151.25 – 160.73 V,151.2451,151.2451,151.8604,160.73,160.8325
+P6000004,EPS,Canal 4B Voltaje,V,percentil_P05_P95,4034,151.09 – 160.27 V,151.0913,151.0913,151.6553,160.2686,160.3198
+S1000001,TCS,Bucle Térmico A (Amoníaco),kg/h,percentil_P05_P95,22229,3344.77 – 3371.67 kg/h,3331.325,3344.7722,3358.2192,3371.6665,3385.1135
+S0000001,TCS,Radiador Estribor (TRRJ),deg,ciclico_vectorial,56,"Envolvente [-29.64, -29.63] deg",-29.6375,,-29.6375,,-29.632
+P1000001,TCS,Bucle Térmico B (Amoníaco),kg/h,percentil_P05_P95,13537,4349.27 – 4367.55 kg/h,4349.2671,4349.2671,4367.5522,4367.5522,4367.5522
+S0000002,TCS,Radiador Babor (TRRJ),deg,ciclico_vectorial,4162,"Envolvente [15.12, 15.13] deg",15.1208,,15.1208,,15.1263
+USLAB000058,ECLSS,Presión Cabina US Lab,mmHg,percentil_P05_P95,224,755.42 – 761.78 mmHg,755.4216,755.4216,755.9267,761.785,761.785
+USLAB000059,ECLSS,Temperatura Aire US Lab,°C,percentil_P05_P95,7225,23.20 – 23.95 °C,23.1976,23.1976,23.4491,23.952,24.0149
+USLAB000053,ECLSS,Presión Parcial O2,mmHg,percentil_P05_P95,56,165.85 – 165.85 mmHg,165.849,165.849,165.849,165.849,165.849
+USLAB000054,ECLSS,Presión Parcial N2,mmHg,percentil_P05_P95,56,577.62 – 577.62 mmHg,577.622,577.622,577.622,577.622,577.622
+USLAB000055,ECLSS,Presión Parcial CO2,mmHg,percentil_P05_P95,56,2.44 – 2.44 mmHg,2.4351,2.4351,2.4351,2.4351,2.4351
+AIRLOCK000049,ECLSS,Presión Esclusa Quest,mmHg,percentil_P05_P95,15751,754.46 – 760.80 mmHg,753.8234,754.4579,755.0925,760.8031,760.8031
+ALTITUD_WGS84,GNC_DERIVED,Altitud geodésica ISS,km,percentil_P05_P95,73964,414.68 – 439.94 km,414.4258,414.6846,419.3425,439.942,440.3568
+RADIO_ORBITAL,GNC_DERIVED,Radio geocéntrico ||r||,km,percentil_P05_P95,73964,6784.27 – 6805.40 km,6783.9911,6784.2712,6796.949,6805.4043,6805.5638
+VELOCIDAD_ORBITAL,GNC_DERIVED,Rapidez inercial ||v||,km/s,percentil_P05_P95,73964,7.65 – 7.67 km/s,7.6448,7.6451,7.6609,7.6691,7.6693

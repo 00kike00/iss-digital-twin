@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 import sys
 
@@ -9,4 +10,17 @@ if str(SRC_DIR) not in sys.path:
 from iss_digital_twin.backend import main  # noqa: E402
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="ISS Digital Twin")
+    parser.add_argument(
+        "--record",
+        action="store_true",
+        help="Activa también la grabación a Parquet mientras corre el gemelo web",
+    )
+    parser.add_argument(
+        "--parquet-dir",
+        type=Path,
+        default=ROOT_DIR / "data" / "parquet",
+        help="Carpeta de salida para Parquet",
+    )
+    args = parser.parse_args()
+    main(enable_recording=args.record, parquet_dir=args.parquet_dir)

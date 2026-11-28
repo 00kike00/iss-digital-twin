@@ -11,6 +11,7 @@ dependencies = [
     "astropy>=7.2.4",
     "fastapi>=0.165.0",
     "lightstreamer-client-lib>=2.2.3",
+    "matplotlib>=3.11.2",
     "numpy>=2.5.4",
     "pandas>=3.1.1",
     "pyarrow>=26.0.1",

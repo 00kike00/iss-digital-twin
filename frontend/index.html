@@ -72,6 +72,12 @@
     .badge.los { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid var(--red); }
     .badge.sun { background: rgba(245, 158, 11, 0.18); color: var(--amber); border: 1px solid var(--amber); }
     .badge.eclipse { background: rgba(56, 189, 248, 0.15); color: var(--cyan); border: 1px solid var(--cyan); }
+    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); border: 1px solid var(--amber); }
+    .badge.crit { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid var(--red); animation: pulse-crit 1.4s infinite; }
+    @keyframes pulse-crit {
+      0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
+      50% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.55); }
+    }
 
     /* ZONA CENTRAL DIVIDIDA 2D / 3D */
     .visual-split {
@@ -306,6 +312,48 @@
     .crew-role.pilot { color: var(--green); }
     .crew-exp { font-size: 0.71rem; color: var(--muted); }
 
+    /* ALERTAS OPERATIVAS */
+    .alerts-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 10px;
+    }
+    .alert-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--green);
+      border-radius: 6px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .alert-card:hover { background: var(--panel-hover); }
+    .alert-card.INFO { border-left-color: var(--cyan); }
+    .alert-card.WARNING { border-left-color: var(--amber); }
+    .alert-card.CRITICAL { border-left-color: var(--red); }
+    .alert-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .alert-title { font-weight: 700; font-size: 0.86rem; color: var(--text); }
+    .alert-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      font-family: monospace;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.15);
+      color: #cbd5e1;
+    }
+    .alert-msg { font-size: 0.79rem; color: #d1d5db; line-height: 1.4; }
+    .alert-rec {
+      font-size: 0.75rem;
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.08);
+      padding: 5px 8px;
+      border-radius: 4px;
+    }
+
     /* PANEL INSPECTOR LATERAL */
     .inspector-pane {
       background: var(--panel);
@@ -376,6 +424,7 @@
       <span>ISS DIGITAL TWIN</span>
       <span id="badge-signal" class="badge los" data-explain="signal">CONECTANDO</span>
       <span id="badge-eclipse" class="badge sun" data-explain="eclipse">SOL</span>
+      <span id="badge-alert" class="badge aos" title="Ver consola de alertas operativas">OPERACIÓN NOMINAL</span>
     </div>
     <div class="hud-metrics">
       <div class="metric" data-explain="altitude"><span>ALTITUD</span><strong id="hud-alt">-- km</strong></div>
@@ -383,7 +432,7 @@
       <div class="metric" data-explain="velocity"><span>VELOCIDAD</span><strong id="hud-vel">-- km/s</strong></div>
       <div class="metric" data-pui="USLAB000032"><span>LAT / LON</span><strong id="hud-latlon">-- / --</strong></div>
       <div class="metric" data-pui="USLAB000039"><span>MASA TOTAL</span><strong id="hud-mass">-- kg</strong></div>
-      <div class="metric" data-pui="S4000001"><span>POTENCIA (1A-4A)</span><strong id="hud-power">-- kW</strong></div>
+      <div class="metric" data-pui="S4000001"><span>TENSIÓN BUS (1A-4B)</span><strong id="hud-voltage">-- V</strong></div>
       <div class="metric" id="hud-crew-metric"><span>TRIPULACIÓN</span><strong id="hud-crew">-- pers.</strong></div>
       <div class="metric" data-pui="TIME_000001"><span>UTC</span><strong id="hud-utc">--:--:--</strong></div>
     </div>
@@ -433,6 +482,7 @@
           <button class="tab-btn" data-tab="ECLSS">ECLSS (Soporte Vital)</button>
           <button class="tab-btn" data-tab="TCS">TCS (Control Térmico)</button>
           <button class="tab-btn" data-tab="CREW">CREW (<span id="tab-crew-count">--</span>)</button>
+          <button class="tab-btn" data-tab="ALERTS">ALERTAS (<span id="tab-alerts-count">0</span>)</button>
         </div>
         <input type="text" id="channel-search" class="search-input" placeholder="Filtrar canal, PUI o tripulante..." />
       </div>
@@ -455,6 +505,10 @@
       <div id="tab-CREW" class="tab-content">
         <div class="widgets-row" id="crew-widgets"></div>
         <div class="channels-grid" id="grid-CREW"></div>
+      </div>
+      <div id="tab-ALERTS" class="tab-content">
+        <div class="widgets-row" id="alerts-widgets"></div>
+        <div class="alerts-list" id="list-ALERTS"></div>
       </div>
     </section>
 
@@ -492,7 +546,7 @@
     let channelCatalog = {};
     const historyBuffer = {}; // pui -> [{ t, v }] (max 180 puntos)
     let latestData = null;
-    let selectedInspector = { type: 'welcome' }; // { type: 'pui', pui } | { type: 'concept', key } | { type: 'part', part } | { type: 'crew', member }
+    let selectedInspector = { type: 'welcome' }; // { type: 'pui', pui } | { type: 'concept', key } | { type: 'part', part } | { type: 'crew', member } | { type: 'alert', alert }
     let searchQuery = '';
     let followISS = true;
     let lastCrewRenderKey = '';
@@ -564,6 +618,10 @@
       selectedInspector = { type: 'none' };
       lastCrewRenderKey = '';
       if (latestData) renderCrewSection(latestData.crew);
+    });
+
+    document.getElementById('badge-alert').addEventListener('click', () => {
+      switchTab('ALERTS');
     });
 
     function openPuiInspector(pui) {
@@ -644,24 +702,45 @@
         titleEl.textContent = ch.name;
         subEl.textContent = `${pui}  •  Subsistema ${ch.subsystem}`;
         valBox.style.display = 'flex';
-        valEl.textContent = ch.value !== null ? `${Number(ch.value).toFixed(4).replace(/\.?0+$/, '')} ${ch.unit}` : 'Esperando...';
+        if (ch.display) {
+          valEl.textContent = ch.display;
+        } else {
+          valEl.textContent = ch.value !== null ? `${Number(ch.value).toFixed(4).replace(/\.?0+$/, '')} ${ch.unit}` : 'Esperando...';
+        }
         nomEl.textContent = `Nominal: ${meta.nominal || 'Variable'}`;
         descEl.textContent = meta.desc || 'Canal de telemetría en tiempo real de NASA ISSLIVE.';
         relWrap.style.display = 'none';
-        sparkWrap.style.display = 'block';
-        drawSparkline(pui, ch.unit);
+
+        if (pui === 'TIME_000001') {
+          sparkWrap.style.display = 'none';
+        } else {
+          sparkWrap.style.display = 'block';
+          drawSparkline(pui, ch.unit);
+        }
       } else if (selectedInspector.type === 'concept') {
         const c = CONCEPT_EXPLANATIONS[selectedInspector.key];
         titleEl.textContent = c.title;
         subEl.textContent = c.sub;
         valBox.style.display = 'flex';
         const refCh = latestData.channels[c.pui];
-        valEl.textContent = refCh && refCh.value !== null ? `${Number(refCh.value).toFixed(2)} ${refCh.unit}` : 'Activo';
+
+        if (selectedInspector.key === 'signal') {
+          const statusTxt = latestData.signal_aos ? 'AOS (En vivo)' : 'LOS (Sin señal)';
+          valEl.textContent = refCh?.display ? `${statusTxt} · ${refCh.display}` : statusTxt;
+        } else {
+          valEl.textContent = refCh && refCh.value !== null ? `${Number(refCh.value).toFixed(2)} ${refCh.unit}` : 'Activo';
+        }
+
         nomEl.textContent = `Nominal: ${c.nominal}`;
         descEl.textContent = c.desc;
         relWrap.style.display = 'none';
-        sparkWrap.style.display = 'block';
-        drawSparkline(c.pui, refCh ? refCh.unit : '');
+
+        if (selectedInspector.key === 'signal' || c.pui === 'TIME_000001') {
+          sparkWrap.style.display = 'none';
+        } else {
+          sparkWrap.style.display = 'block';
+          drawSparkline(c.pui, refCh ? refCh.unit : '');
+        }
       } else if (selectedInspector.type === 'part') {
         const p = selectedInspector.part;
         titleEl.textContent = p.title;
@@ -706,6 +785,16 @@
           btn.onclick = () => openPuiInspector(pui);
           relContainer.appendChild(btn);
         });
+      } else if (selectedInspector.type === 'alert') {
+        const a = selectedInspector.alert;
+        titleEl.textContent = a.title;
+        subEl.textContent = `Alerta ${a.code}  •  Subsistema ${a.subsystem}`;
+        valBox.style.display = 'flex';
+        valEl.textContent = a.severity;
+        nomEl.textContent = a.highlight_3d ? `Resaltado 3D: ${a.highlight_3d}` : 'Monitorización activa';
+        descEl.textContent = `${a.message} — Recomendación operativa: ${a.recommendation}`;
+        sparkWrap.style.display = 'none';
+        relWrap.style.display = 'none';
       }
     }
 
@@ -930,11 +1019,30 @@
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(sunAngleCanvas);
-      const gradShadow = ctx.createLinearGradient(0, 0, -Math.max(w, h), 0);
-      gradShadow.addColorStop(0, 'rgba(2, 6, 23, 0.85)');
-      gradShadow.addColorStop(1, 'rgba(2, 6, 23, 0.15)');
-      ctx.fillStyle = gradShadow;
-      ctx.fillRect(-Math.max(w, h), -earthPx, Math.max(w, h), earthPx * 2);
+      const rOrbKm = Math.hypot(rVec[0], rVec[1], rVec[2]);
+      const cosBeta = Math.min(1, Math.hypot(sx, sy));
+      const sinBetaSq = Math.max(0, 1 - cosBeta * cosBeta);
+      const disc = R_EARTH_KM * R_EARTH_KM - rOrbKm * rOrbKm * sinBetaSq;
+
+      if (disc > 0 && cosBeta > 1e-3) {
+        const shadowHalfKm = Math.sqrt(disc) / cosBeta;
+        const shadowHalfPx = Math.min(earthPx, shadowHalfKm * scale);
+        const rOrbPx = rOrbKm * scale;
+
+        const gradShadow = ctx.createLinearGradient(0, 0, -Math.max(w, h), 0);
+        gradShadow.addColorStop(0, 'rgba(2, 6, 23, 0.85)');
+        gradShadow.addColorStop(1, 'rgba(2, 6, 23, 0.15)');
+        ctx.fillStyle = gradShadow;
+        ctx.beginPath();
+        ctx.moveTo(0, -earthPx);
+        ctx.lineTo(-rOrbPx, -shadowHalfPx);
+        ctx.lineTo(-Math.max(w, h), -shadowHalfPx);
+        ctx.lineTo(-Math.max(w, h), shadowHalfPx);
+        ctx.lineTo(-rOrbPx, shadowHalfPx);
+        ctx.lineTo(0, earthPx);
+        ctx.closePath();
+        ctx.fill();
+      }
 
       ctx.beginPath();
       ctx.arc(0, 0, earthPx, -Math.PI / 2, Math.PI / 2);
@@ -1079,12 +1187,12 @@
     issRoot.add(labCross);
 
     const mainTruss = registerClickable(
-      new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 9.6), baseTrussMat),
+      new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 9.6, 1), baseTrussMat),
       {
         title: 'Estructura Central ITS y Giroscopios CMG',
         subsystem: 'GNC',
         desc: 'Viga estructural integrada de 109 metros que soporta los paneles solares, radiadores y los 4 Giroscopios de Control de Momento (CMGs) encargados de mantener la actitud de la ISS sin consumir propelente.',
-        puis: ['USLAB000011', 'USLAB000010', 'USLAB000001', 'USLAB000002', 'USLAB000012']
+        puis: ['USLAB000009', 'USLAB000010', 'USLAB000001', 'USLAB000002', 'USLAB000012']
       }
     );
     mainTruss.position.set(0.3, 0.35, 0);
@@ -1113,6 +1221,18 @@
     trrjPort.position.set(-0.4, 0.35, -1.5);
     issRoot.add(trrjStbd, trrjPort);
 
+    const commsAntenna = registerClickable(
+      new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.08, 0.22, 16), baseRadMat),
+      {
+        title: 'Antena Ku-Band / Enlace Satelital TDRS',
+        subsystem: 'GNC',
+        desc: 'Antena direccional de alta ganancia que enlaza la estación con la constelación geoestacionaria TDRS de la NASA para transmitir telemetría en tiempo real.',
+        puis: ['TIME_000001', 'USLAB000032', 'USLAB000033', 'USLAB000034']
+      }
+    );
+    commsAntenna.position.set(0.3, 0.66, 0.45);
+    issRoot.add(commsAntenna);
+
     const sarjStbdGroup = new THREE.Group();
     sarjStbdGroup.position.set(0.3, 0.35, 2.5);
     issRoot.add(sarjStbdGroup);
@@ -1140,15 +1260,22 @@
     }
 
     const wings = {
-      bga_1a: createSolarWing(sarjStbdGroup, 0.8, 1, '1A (Estribor)', 'S0000003', 'S4000007', ['S4000001', 'S4000002']),
-      bga_3a: createSolarWing(sarjStbdGroup, 0.8, -1, '3A (Estribor)', 'S0000003', 'S4000008', ['S4000004', 'S4000005']),
-      bga_1b: createSolarWing(sarjStbdGroup, 2.1, 1, '1B (Estribor)', 'S0000003', 'S6000007', ['S4000001', 'S4000002']),
-      bga_3b: createSolarWing(sarjStbdGroup, 2.1, -1, '3B (Estribor)', 'S0000003', 'S6000008', ['S4000004', 'S4000005']),
-      bga_2a: createSolarWing(sarjPortGroup, -0.8, 1, '2A (Babor)', 'S0000004', 'P4000007', ['P4000001', 'P4000002']),
-      bga_4a: createSolarWing(sarjPortGroup, -0.8, -1, '4A (Babor)', 'S0000004', 'P4000008', ['P4000004', 'P4000005']),
-      bga_2b: createSolarWing(sarjPortGroup, -2.1, 1, '2B (Babor)', 'S0000004', 'P6000007', ['P4000001', 'P4000002']),
-      bga_4b: createSolarWing(sarjPortGroup, -2.1, -1, '4B (Babor)', 'S0000004', 'P6000008', ['P4000004', 'P4000005']),
+      bga_1a: createSolarWing(sarjStbdGroup, 0.8, 1, '1A (Estribor)', 'S0000003', 'S4000007', ['S4000001']),
+      bga_3a: createSolarWing(sarjStbdGroup, 0.8, -1, '3A (Estribor)', 'S0000003', 'S4000008', ['S4000004']),
+      bga_1b: createSolarWing(sarjStbdGroup, 2.1, 1, '1B (Estribor)', 'S0000003', 'S6000007', ['S6000001']),
+      bga_3b: createSolarWing(sarjStbdGroup, 2.1, -1, '3B (Estribor)', 'S0000003', 'S6000008', ['S6000004']),
+      bga_2a: createSolarWing(sarjPortGroup, -0.8, 1, '2A (Babor)', 'S0000004', 'P4000007', ['P4000001']),
+      bga_4a: createSolarWing(sarjPortGroup, -0.8, -1, '4A (Babor)', 'S0000004', 'P4000008', ['P4000004']),
+      bga_2b: createSolarWing(sarjPortGroup, -2.1, 1, '2B (Babor)', 'S0000004', 'P6000007', ['P6000001']),
+      bga_4b: createSolarWing(sarjPortGroup, -2.1, -1, '4B (Babor)', 'S0000004', 'P6000008', ['P6000004']),
     };
+
+    const alertTargets3D = {
+      SOLAR_ARRAYS: Object.values(wings).map(pivot => pivot.children[0]),
+      COMMS_ANTENNA: [commsAntenna],
+      CMG_CORE: [mainTruss],
+    };
+    const activeHighlights3D = new Map(); // Mesh -> hexColor
 
     // Raycaster para hover y clic en 3D
     const raycaster = new THREE.Raycaster();
@@ -1170,13 +1297,16 @@
       const hits = raycaster.intersectObjects(clickableMeshes, false);
 
       if (hoveredMesh) {
-        hoveredMesh.material.emissive.setHex(0x000000);
+        const alertHex = activeHighlights3D.get(hoveredMesh);
+        hoveredMesh.material.emissive.setHex(alertHex ?? 0x000000);
+        hoveredMesh.material.emissiveIntensity = alertHex ? 0.6 : 1.0;
         hoveredMesh = null;
       }
 
       if (hits.length > 0) {
         hoveredMesh = hits[0].object;
         hoveredMesh.material.emissive.setHex(0x1e3a8a);
+        hoveredMesh.material.emissiveIntensity = 1.0;
         renderer.domElement.style.cursor = 'pointer';
         tooltip3d.style.display = 'block';
         tooltip3d.style.left = (e.clientX - rect.left + 12) + 'px';
@@ -1222,6 +1352,13 @@
 
     function animate3D() {
       requestAnimationFrame(animate3D);
+      const pulse = 0.35 + 0.45 * (0.5 + 0.5 * Math.sin(performance.now() * 0.006));
+      activeHighlights3D.forEach((hexColor, mesh) => {
+        if (mesh !== hoveredMesh) {
+          mesh.material.emissive.setHex(hexColor);
+          mesh.material.emissiveIntensity = pulse;
+        }
+      });
       controls.update();
       renderer.render(scene, camera);
     }
@@ -1315,7 +1452,99 @@
       });
     }
 
-    // --- 6. RECEPCIÓN WEBSOCKET Y ACTUALIZACIÓN DE INTERFAZ ---
+    // --- 6. ALERTAS OPERATIVAS Y RECEPCIÓN WEBSOCKET ---
+    function renderOperationalAlerts(data) {
+      const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+      const fc = data.eclipse_forecast || null;
+
+      // 1. Actualizar badge de eclipse con cuenta atrás real del propagador RK4+J2
+      const eclBadge = document.getElementById('badge-eclipse');
+      let timerSuffix = '';
+      if (fc && fc.seconds_to_transition != null) {
+        const mins = Math.floor(fc.seconds_to_transition / 60);
+        const secs = String(fc.seconds_to_transition % 60).padStart(2, '0');
+        const verb = fc.transition_type === 'ECLIPSE_ENTRY' ? 'entra' : 'sale';
+        timerSuffix = ` · ${verb} ${mins}m ${secs}s`;
+      }
+      eclBadge.textContent = (data.in_eclipse ? 'ECLIPSE' : 'LUZ SOLAR') + timerSuffix;
+      eclBadge.className = 'badge ' + (data.in_eclipse ? 'eclipse' : 'sun');
+
+      // 2. Actualizar badge superior de alertas y contador de pestaña
+      const nonNominal = alerts.filter(a => a.severity !== 'NOMINAL');
+      document.getElementById('tab-alerts-count').textContent = nonNominal.length;
+
+      const alertBadge = document.getElementById('badge-alert');
+      const hasCrit = nonNominal.some(a => a.severity === 'CRITICAL');
+      const hasWarn = nonNominal.some(a => a.severity === 'WARNING');
+      if (hasCrit) {
+        alertBadge.textContent = `ALERTA CRÍTICA (${nonNominal.length})`;
+        alertBadge.className = 'badge crit';
+      } else if (hasWarn) {
+        alertBadge.textContent = `AVISO OPERATIVO (${nonNominal.length})`;
+        alertBadge.className = 'badge warn';
+      } else if (nonNominal.length > 0) {
+        alertBadge.textContent = `INFO ORBITAL (${nonNominal.length})`;
+        alertBadge.className = 'badge eclipse';
+      } else {
+        alertBadge.textContent = 'OPERACIÓN NOMINAL';
+        alertBadge.className = 'badge aos';
+      }
+
+      // 3. Actualizar resaltado 3D en Three.js según subsistema afectado
+      activeHighlights3D.forEach((_, mesh) => {
+        if (mesh !== hoveredMesh) {
+          mesh.material.emissive.setHex(0x000000);
+          mesh.material.emissiveIntensity = 1.0;
+        }
+      });
+      activeHighlights3D.clear();
+
+      const sevHex = { CRITICAL: 0xdc2626, WARNING: 0xd97706, INFO: 0x0284c7 };
+      alerts.forEach(a => {
+        if (a.highlight_3d && alertTargets3D[a.highlight_3d] && sevHex[a.severity]) {
+          alertTargets3D[a.highlight_3d].forEach(mesh => {
+            activeHighlights3D.set(mesh, sevHex[a.severity]);
+          });
+        }
+      });
+
+      // 4. Renderizar widgets y tarjetas de la pestaña ALERTAS
+      const nextEclTxt = (fc && fc.seconds_to_transition != null)
+        ? `${fc.transition_type === 'ECLIPSE_ENTRY' ? 'Entrada' : 'Salida'} en ${Math.floor(fc.seconds_to_transition / 60)}m ${String(fc.seconds_to_transition % 60).padStart(2, '0')}s`
+        : 'Calculando...';
+      const durTxt = (fc && fc.estimated_eclipse_duration_s != null)
+        ? `${Math.round(fc.estimated_eclipse_duration_s / 60)} min`
+        : 'N/A (en curso)';
+
+      document.getElementById('alerts-widgets').innerHTML = `
+        <div class="summary-card"><div class="title">PERFIL USUARIO</div><div class="val">Operador Orbital / Comms</div></div>
+        <div class="summary-card"><div class="title">PRÓXIMA TRANSICIÓN SOLAR</div><div class="val">${nextEclTxt}</div></div>
+        <div class="summary-card"><div class="title">DURACIÓN ECLIPSE PREVISTA</div><div class="val">${durTxt}</div></div>
+        <div class="summary-card"><div class="title">AVISOS ACTIVOS</div><div class="val">${nonNominal.length}</div></div>
+      `;
+
+      const listEl = document.getElementById('list-ALERTS');
+      listEl.replaceChildren();
+      alerts.forEach(alert => {
+        const card = document.createElement('div');
+        card.className = `alert-card ${alert.severity}`;
+        card.innerHTML = `
+          <div class="alert-top">
+            <span class="alert-title">${alert.title}</span>
+            <span class="alert-tag">${alert.severity} · ${alert.subsystem}</span>
+          </div>
+          <div class="alert-msg">${alert.message}</div>
+          <div class="alert-rec"><strong>Acción recomendada:</strong> ${alert.recommendation}</div>
+        `;
+        card.addEventListener('click', () => {
+          wrapperEl.classList.remove('inspector-closed');
+          selectedInspector = { type: 'alert', alert };
+          updateInspectorUI();
+        });
+        listEl.appendChild(card);
+      });
+    }
+
     const DEG2RAD = Math.PI / 180;
     let firstFixCentered = false;
 
@@ -1336,12 +1565,18 @@
       });
 
       const sigBadge = document.getElementById('badge-signal');
-      sigBadge.textContent = data.signal_aos ? 'AOS (EN VIVO)' : 'LOS (SIN SEÑAL)';
-      sigBadge.className = 'badge ' + (data.signal_aos ? 'aos' : 'los');
+      if (data.link_state === 'AOS') {
+        sigBadge.textContent = 'AOS (EN VIVO)';
+        sigBadge.className = 'badge aos';
+      } else if (data.link_state === 'NASA_LOS') {
+        sigBadge.textContent = 'LOS NASA (SIN TDRS)';
+        sigBadge.className = 'badge los';
+      } else {
+        sigBadge.textContent = `FALLO ENLACE (${data.ls_status || 'OFFLINE'})`;
+        sigBadge.className = 'badge los';
+      }
 
-      const eclBadge = document.getElementById('badge-eclipse');
-      eclBadge.textContent = data.in_eclipse ? 'ECLIPSE' : 'LUZ SOLAR';
-      eclBadge.className = 'badge ' + (data.in_eclipse ? 'eclipse' : 'sun');
+      renderOperationalAlerts(data);
 
       const o = data.orbit_2d;
       document.getElementById('hud-alt').textContent = `${o.altitude_km.toFixed(2)} km`;
@@ -1349,7 +1584,7 @@
       document.getElementById('hud-vel').textContent = `${o.velocity_kms.toFixed(3)} km/s`;
       document.getElementById('hud-latlon').textContent = `${o.lat.toFixed(2)}° / ${o.lon.toFixed(2)}°`;
       document.getElementById('hud-mass').textContent = `${data.total_mass_kg.toLocaleString()} kg`;
-      document.getElementById('hud-power').textContent = `${data.total_power_kw.toFixed(2)} kW`;
+      document.getElementById('hud-voltage').textContent = `${(data.avg_bus_voltage_v ?? 0).toFixed(1)} V`;
       document.getElementById('hud-utc').textContent = data.timestamp_utc.slice(11, 19);
 
       renderCrewSection(data.crew);
@@ -1410,25 +1645,35 @@
       sunLight.position.copy(sunVec).multiplyScalar(20);
 
       const ch = data.channels;
-      const cmgStates = ['USLAB000001', 'USLAB000002', 'USLAB000003', 'USLAB000004']
+      const cmgIds = ['USLAB000001', 'USLAB000002', 'USLAB000003', 'USLAB000004'];
+      const activeCmgs = cmgIds.filter(id => ch[id]?.value === 1).length || 4;
+      const cmgStates = cmgIds
         .map((id, i) => `CMG-${i + 1}: ${ch[id]?.value === 1 ? 'ON' : (ch[id]?.value ?? '--')}`)
         .join(' | ');
+
+      const rawSat = ch.USLAB000010?.value;
+      const momNms = ch.USLAB000009?.value;
+      const satPct = rawSat != null && rawSat > 0
+        ? Number(rawSat).toFixed(1)
+        : (momNms != null ? ((Number(momNms) / (activeCmgs * 4760)) * 100).toFixed(1) : '--');
+
       document.getElementById('gnc-widgets').innerHTML = `
         <div class="summary-card"><div class="title">GIROSCOPIOS CMG</div><div class="val">${cmgStates}</div></div>
-        <div class="summary-card"><div class="title">SATURACIÓN MOMENTO</div><div class="val">${ch.USLAB000011?.value ?? '--'} %</div></div>
+        <div class="summary-card"><div class="title">SATURACIÓN MOMENTO</div><div class="val">${satPct} %</div></div>
       `;
 
-      const pw = data.power_channels_w;
+      const bv = data.bus_voltages_v || {};
+      const fmtV = (v) => (v !== null && v !== undefined ? `${Number(v).toFixed(1)} V` : '--');
       document.getElementById('eps-widgets').innerHTML = `
-        <div class="summary-card"><div class="title">CANAL 1A</div><div class="val">${pw['1A']} W</div></div>
-        <div class="summary-card"><div class="title">CANAL 2A</div><div class="val">${pw['2A']} W</div></div>
-        <div class="summary-card"><div class="title">CANAL 3A</div><div class="val">${pw['3A']} W</div></div>
-        <div class="summary-card"><div class="title">CANAL 4A</div><div class="val">${pw['4A']} W</div></div>
+        <div class="summary-card"><div class="title">BUS 1A / 1B (ESTRIBOR)</div><div class="val">${fmtV(bv['1A'])} / ${fmtV(bv['1B'])}</div></div>
+        <div class="summary-card"><div class="title">BUS 3A / 3B (ESTRIBOR)</div><div class="val">${fmtV(bv['3A'])} / ${fmtV(bv['3B'])}</div></div>
+        <div class="summary-card"><div class="title">BUS 2A / 2B (BABOR)</div><div class="val">${fmtV(bv['2A'])} / ${fmtV(bv['2B'])}</div></div>
+        <div class="summary-card"><div class="title">BUS 4A / 4B (BABOR)</div><div class="val">${fmtV(bv['4A'])} / ${fmtV(bv['4B'])}</div></div>
       `;
 
       const airlockP = ch.AIRLOCK000049?.value;
       document.getElementById('eclss-widgets').innerHTML = `
-        <div class="summary-card"><div class="title">ESCLUSA QUEST (DETECTOR EVA)</div><div class="val">${airlockP !== null ? airlockP.toFixed(1) + ' mmHg' : '--'}</div></div>
+        <div class="summary-card"><div class="title">ESCLUSA QUEST (DETECTOR EVA)</div><div class="val">${airlockP != null ? airlockP.toFixed(1) + ' mmHg' : '--'}</div></div>
         <div class="summary-card"><div class="title">PRESIÓN CABINA</div><div class="val">${ch.USLAB000058?.value?.toFixed(1) ?? '--'} mmHg</div></div>
       `;
 
@@ -1439,7 +1684,9 @@
           return;
         }
         const isSel = selectedInspector.type === 'pui' && selectedInspector.pui === pui;
-        const valText = item.value !== null ? `${Number(item.value).toFixed(3).replace(/\.?0+$/, '')} ${item.unit}` : 'Esperando...';
+        const valText = item.display
+          ? item.display
+          : (item.value !== null ? `${Number(item.value).toFixed(3).replace(/\.?0+$/, '')} ${item.unit}` : 'Esperando...');
         buckets[item.subsystem] += `
           <div class="ch-card ${isSel ? 'selected' : ''}" data-card-pui="${pui}">
             <div class="ch-info">
@@ -1466,7 +1713,12 @@
       const proto = location.protocol === 'https:' ? 'wss' : 'ws';
       const ws = new WebSocket(`${proto}://${location.host}/ws`);
       ws.onmessage = (ev) => renderTelemetry(JSON.parse(ev.data));
-      ws.onclose = () => setTimeout(connectWS, 2000);
+      ws.onclose = () => {
+        const sigBadge = document.getElementById('badge-signal');
+        sigBadge.textContent = 'BACKEND DESCONECTADO';
+        sigBadge.className = 'badge los';
+        setTimeout(connectWS, 2000);
+      };
     }
     connectWS();
   </script>

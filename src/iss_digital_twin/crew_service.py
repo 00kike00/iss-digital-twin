@@ -98,7 +98,7 @@ def _is_fresh(cached: CrewState, ttl_seconds: int) -> bool:
         fetched = datetime.fromisoformat(cached["updated_at"])
         age = (datetime.now(timezone.utc) - fetched).total_seconds()
         return age < ttl_seconds
-    except (KeyError, ValueError):
+    except (KeyError, ValueError, TypeError):
         return False
 
 

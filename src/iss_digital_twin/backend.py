@@ -1,13 +1,10 @@
-import time
 import asyncio
 import math
-import threading
 import webbrowser
-from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional
 
 import numpy as np
 import pymap3d as pm
@@ -15,168 +12,43 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from lightstreamer.client import LightstreamerClient, Subscription, SubscriptionListener, ClientListener
 
+from .alerts import compute_next_eclipse_event, evaluate_operational_alerts
 from .channels import ISS_CHANNELS
 from .crew_service import CACHE_TTL_SECONDS, CrewState, get_iss_crew
-
-MU_EARTH = 398600.4418  # km^3 / s^2
-R_EARTH_EQ = 6378.137   # km
+from .physics import (
+    R_EARTH_EQ,
+    advance_state_vector,
+    compute_beta_and_orbital_phase,
+    compute_sun_and_eclipse,
+    propagate_orbit,
+    rk4_step,
+)
+from .recorder import ParquetRecorder
+from .telemetry_core import ISSLiveClientManager, SharedISSState
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_HTML = ROOT_DIR / "frontend" / "index.html"
 CREW_CACHE_PATH = ROOT_DIR / "data" / "iss_crew.json"
+PARQUET_DIR = ROOT_DIR / "data" / "parquet"
 APP_URL = "http://127.0.0.1:8000"
 
-
-class SharedISSState:
-    def __init__(self):
-        self._lock = threading.Lock()
-        self.values: Dict[str, float | None] = {pui: None for pui in ISS_CHANNELS}
-        self.stale: Dict[str, bool] = {pui: True for pui in ISS_CHANNELS}
-        self.last_aos_ts: float = 0.0
-        self.past_trail: deque = deque(maxlen=270)        # [lat, lon]
-        self.past_trail_j2000: deque = deque(maxlen=270)  # [x, y, z] km
-        self._last_trail_ts: float = 0.0
-        self.crew: Optional[CrewState] = None
-
-    def update(self, pui: str, raw_val: str | None, status_class: str | None):
-        with self._lock:
-            is_stale = status_class == "24"
-            self.stale[pui] = is_stale
-
-            # Cualquier canal con dato vivo (Status.Class != "24") confirma enlace AOS
-            if not is_stale and raw_val is not None:
-                self.last_aos_ts = time.monotonic()
-
-            if raw_val is not None:
-                try:
-                    val = float(raw_val)
-                    if pui in ("USLAB000035", "USLAB000036", "USLAB000037"):
-                        val /= 1000.0
-                    if pui == "USLAB000010":
-                        val *= 1.355818
-                    self.values[pui] = val
-                except ValueError:
-                    pass
-
-    def set_crew(self, crew_state: CrewState) -> None:
-        with self._lock:
-            self.crew = crew_state
-
-    def snapshot(self) -> Tuple[Dict[str, float | None], Dict[str, bool], bool, Optional[CrewState]]:
-        with self._lock:
-            is_aos = (time.monotonic() - self.last_aos_ts) < 15.0 if self.last_aos_ts > 0 else False
-            return dict(self.values), dict(self.stale), is_aos, self.crew
-
-
 iss_state = SharedISSState()
-
-
-class LSConnectionLogger(ClientListener):
-    def onStatusChange(self, status: str):
-        print(f"[ISSLIVE] Conexión: {status}")
-
-    def onServerError(self, code: int, message: str):
-        print(f"[ISSLIVE] Error ({code}): {message}")
-
-
-class TwinListener(SubscriptionListener):
-    def onItemUpdate(self, item_update):
-        iss_state.update(
-            pui=item_update.getItemName(),
-            raw_val=item_update.getValue("Value"),
-            status_class=item_update.getValue("Status.Class"),
-        )
-
-def compute_sun_and_eclipse(r_j2000_km: np.ndarray, dt_utc: datetime) -> Tuple[List[float], bool]:
-    """Calcula el vector unitario hacia el Sol en J2000 y si la ISS está en eclipse terrestre."""
-    jd = dt_utc.timestamp() / 86400.0 + 2440587.5
-    n = jd - 2451545.0
-    mean_lon = math.radians((280.460 + 0.9856474 * n) % 360.0)
-    mean_anom = math.radians((357.528 + 0.9856003 * n) % 360.0)
-    ecl_lon = mean_lon + math.radians(1.915) * math.sin(mean_anom) + math.radians(0.020) * math.sin(2.0 * mean_anom)
-    obliquity = math.radians(23.439 - 0.0000004 * n)
-
-    sun_dir = np.array([
-        math.cos(ecl_lon),
-        math.cos(obliquity) * math.sin(ecl_lon),
-        math.sin(obliquity) * math.sin(ecl_lon),
-    ])
-    sun_dir /= np.linalg.norm(sun_dir)
-
-    in_eclipse = False
-    if np.linalg.norm(r_j2000_km) > 6000.0:
-        proj = float(np.dot(r_j2000_km, sun_dir))
-        if proj < 0.0:
-            perp_dist = float(np.linalg.norm(r_j2000_km - proj * sun_dir))
-            if perp_dist < R_EARTH_EQ:
-                in_eclipse = True
-
-    return [round(float(x), 5) for x in sun_dir], in_eclipse
-
-
-def _orbital_accel(r_vec: np.ndarray) -> np.ndarray:
-    r = np.linalg.norm(r_vec)
-    if r < 1000.0:
-        return np.zeros(3)
-    x, y, z = r_vec
-    j2 = 1.08262668e-3
-    factor_j2 = 1.5 * j2 * MU_EARTH * (R_EARTH_EQ ** 2) / (r ** 5)
-    z2_r2 = (z / r) ** 2
-
-    a_grav = -MU_EARTH * r_vec / (r ** 3)
-    a_j2 = factor_j2 * np.array([
-        x * (5.0 * z2_r2 - 1.0),
-        y * (5.0 * z2_r2 - 1.0),
-        z * (5.0 * z2_r2 - 3.0),
-    ])
-    return a_grav + a_j2
-
-
-def propagate_orbit(
-    r0_km: np.ndarray,
-    v0_kms: np.ndarray,
-    t0: datetime,
-    horizon_minutes: int = 95,
-    dt: float = 30.0,
-) -> Tuple[List[List[List[float]]], List[List[float]]]:
-    """Devuelve (segmentos_geodesicos_2d, puntos_inerciales_j2000_km)."""
-    if np.linalg.norm(r0_km) < 6000.0:
-        return [], []
-
-    steps = int((horizon_minutes * 60) / dt)
-    r = r0_km.copy()
-    v = v0_kms.copy()
-
-    segments: List[List[List[float]]] = [[]]
-    j2000_points: List[List[float]] = []
-    prev_lon = None
-
-    for i in range(steps):
-        t_curr = t0 + timedelta(seconds=i * dt)
-        lat, lon, _ = pm.eci2geodetic(r[0] * 1000.0, r[1] * 1000.0, r[2] * 1000.0, t_curr)
-
-        if prev_lon is not None and abs(lon - prev_lon) > 180.0:
-            segments.append([])
-
-        segments[-1].append([round(float(lat), 4), round(float(lon), 4)])
-        j2000_points.append([round(float(r[0]), 1), round(float(r[1]), 1), round(float(r[2]), 1)])
-        prev_lon = lon
-
-        k1_r, k1_v = v, _orbital_accel(r)
-        k2_r, k2_v = v + 0.5 * dt * k1_v, _orbital_accel(r + 0.5 * dt * k1_r)
-        k3_r, k3_v = v + 0.5 * dt * k2_v, _orbital_accel(r + 0.5 * dt * k2_r)
-        k4_r, k4_v = v + dt * k3_v, _orbital_accel(r + dt * k3_r)
-
-        r = r + (dt / 6.0) * (k1_r + 2 * k2_r + 2 * k3_r + k4_r)
-        v = v + (dt / 6.0) * (k1_v + 2 * k2_v + 2 * k3_v + k4_v)
-
-    return [seg for seg in segments if len(seg) > 1], j2000_points
+_enable_recording: bool = False
+_parquet_dir: Path = PARQUET_DIR
 
 
 def build_payload() -> Dict[str, Any]:
-    vals, stale_map, signal_aos, crew_state = iss_state.snapshot()
+    snap = iss_state.snapshot()
+    vals = snap["values"]
+    stale_map = snap["stale"]
+    signal_aos = snap["signal_aos"]
+    link_state = snap["link_state"]
+    ls_status = snap["ls_status"]
+    state_age_s = snap["state_age_s"]
+    iss_gmt_display = snap["iss_gmt_display"]
+    crew_state = snap["crew"]
+
     now = datetime.now(timezone.utc)
 
     def v(pui: str, default: float = 0.0) -> float:
@@ -185,6 +57,9 @@ def build_payload() -> Dict[str, Any]:
 
     r_vec = np.array([v("USLAB000032"), v("USLAB000033"), v("USLAB000034")])
     v_vec = np.array([v("USLAB000035"), v("USLAB000036"), v("USLAB000037")])
+
+    if state_age_s > 2.0:
+        r_vec, v_vec = advance_state_vector(r_vec, v_vec, state_age_s)
 
     radius_km = float(np.linalg.norm(r_vec))
     speed_kms = float(np.linalg.norm(v_vec))
@@ -195,34 +70,45 @@ def build_payload() -> Dict[str, Any]:
         )
         lat, lon, alt_km = float(lat), float(lon), float(alt_m) / 1000.0
 
-        now_ts = now.timestamp()
-        if now_ts - iss_state._last_trail_ts >= 10.0:
-            iss_state.past_trail.append([round(lat, 4), round(lon, 4)])
-            iss_state.past_trail_j2000.append([
-                round(float(r_vec[0]), 1),
-                round(float(r_vec[1]), 1),
-                round(float(r_vec[2]), 1),
-            ])
-            iss_state._last_trail_ts = now_ts
+        past_trail_2d, past_trail_3d = iss_state.record_trail_point(
+            now.timestamp(), lat, lon, r_vec
+        )
 
-        horizon_angle = math.acos(min(1.0, R_EARTH_EQ / (R_EARTH_EQ + max(0.0, alt_km))))
+        horizon_angle = math.acos(
+            min(1.0, R_EARTH_EQ / (R_EARTH_EQ + max(0.0, alt_km)))
+        )
         footprint_radius_m = R_EARTH_EQ * horizon_angle * 1000.0
 
         nadir_dir = [round(float(x), 5) for x in (-r_vec / radius_km)]
         vel_dir = [round(float(x), 5) for x in (v_vec / max(1e-6, speed_kms))]
     else:
         lat, lon, alt_km, footprint_radius_m = 0.0, 0.0, 0.0, 2200000.0
+        past_trail_2d, past_trail_3d = [], []
         nadir_dir = [0.0, -1.0, 0.0]
         vel_dir = [1.0, 0.0, 0.0]
 
     sun_dir, in_eclipse = compute_sun_and_eclipse(r_vec, now)
-    predicted_segments, predicted_j2000 = propagate_orbit(r_vec, v_vec, now, horizon_minutes=95, dt=30.0)
+    beta_deg, orbital_phase_deg = compute_beta_and_orbital_phase(r_vec, v_vec, sun_dir)
+    predicted_segments, predicted_j2000 = propagate_orbit(
+        r_vec, v_vec, now, horizon_minutes=95, dt=30.0
+    )
 
-    p_1a = v("S4000001") * v("S4000002")
-    p_3a = v("S4000004") * v("S4000005")
-    p_2a = v("P4000001") * v("P4000002")
-    p_4a = v("P4000004") * v("P4000005")
-    total_power_kw = (p_1a + p_3a + p_2a + p_4a) / 1000.0
+    bus_voltages = {
+        "1A": vals.get("S4000001"),
+        "3A": vals.get("S4000004"),
+        "1B": vals.get("S6000001"),
+        "3B": vals.get("S6000004"),
+        "2A": vals.get("P4000001"),
+        "4A": vals.get("P4000004"),
+        "2B": vals.get("P6000001"),
+        "4B": vals.get("P6000004"),
+    }
+    valid_volts = [
+        val for val in bus_voltages.values() if val is not None and val > 50.0
+    ]
+    avg_bus_voltage_v = (
+        round(sum(valid_volts) / len(valid_volts), 1) if valid_volts else 0.0
+    )
 
     channels_out = {
         pui: {
@@ -230,17 +116,59 @@ def build_payload() -> Dict[str, Any]:
             "unit": meta["unit"],
             "subsystem": meta["subsystem"],
             "value": vals[pui],
+            "display": iss_gmt_display if pui == "TIME_000001" else None,
             "stale": stale_map[pui],
         }
         for pui, meta in ISS_CHANNELS.items()
     }
 
+    eclipse_forecast = compute_next_eclipse_event(
+        r_km=r_vec,
+        v_kms=v_vec,
+        now_utc=now,
+        in_eclipse_now=in_eclipse,
+        step_rk4_fn=rk4_step,
+        sun_eclipse_fn=compute_sun_and_eclipse,
+    )
+
+    cmg_momentum_nms = vals.get("USLAB000009")
+    raw_sat_pct = vals.get("USLAB000010")
+    if raw_sat_pct is not None and raw_sat_pct >= 0.0:
+        cmg_momentum_pct = round(float(raw_sat_pct), 1)
+    elif cmg_momentum_nms is not None and cmg_momentum_nms >= 0.0:
+        cmg_momentum_pct = round((float(cmg_momentum_nms) / 19040.0) * 100.0, 1)
+    else:
+        cmg_momentum_pct = None
+
+    alerts = evaluate_operational_alerts(
+        snapshot={
+            "link_state": link_state,
+            "state_age_s": state_age_s,
+            "in_eclipse": in_eclipse,
+            "cmg_momentum_pct": cmg_momentum_pct,
+        },
+        eclipse_forecast=eclipse_forecast,
+    )
+
     return {
         "timestamp_utc": now.isoformat(),
         "signal_aos": signal_aos,
+        "link_state": link_state,
         "in_eclipse": in_eclipse,
+        "ls_status": ls_status,
         "total_mass_kg": round(v("USLAB000039"), 1),
-        "total_power_kw": round(total_power_kw, 2),
+        "avg_bus_voltage_v": avg_bus_voltage_v,
+        "cmg_momentum_pct": cmg_momentum_pct,
+        "eclipse_forecast": eclipse_forecast,
+        "alerts": alerts,
+        "crew": crew_state,
+        "timestamp_utc": now.isoformat(),
+        "signal_aos": signal_aos,
+        "link_state": link_state,
+        "in_eclipse": in_eclipse,
+        "ls_status": ls_status,
+        "total_mass_kg": round(v("USLAB000039"), 1),
+        "avg_bus_voltage_v": avg_bus_voltage_v,
         "crew": crew_state,
         "orbit_2d": {
             "lat": round(lat, 5),
@@ -249,10 +177,12 @@ def build_payload() -> Dict[str, Any]:
             "earth_center_dist_km": round(radius_km, 2),
             "velocity_kms": round(speed_kms, 3),
             "footprint_radius_m": round(footprint_radius_m, 0),
+            "beta_deg": beta_deg,
+            "orbital_phase_deg": orbital_phase_deg,
             "r_j2000_km": [round(float(x), 2) for x in r_vec],
             "v_j2000_kms": [round(float(x), 4) for x in v_vec],
-            "past_trail": list(iss_state.past_trail),
-            "past_trail_j2000": list(iss_state.past_trail_j2000),
+            "past_trail": past_trail_2d,
+            "past_trail_j2000": past_trail_3d,
             "predicted_orbit_segments": predicted_segments,
             "predicted_j2000_km": predicted_j2000,
         },
@@ -283,12 +213,7 @@ def build_payload() -> Dict[str, Any]:
                 "trrj_port": v("S0000002"),
             },
         },
-        "power_channels_w": {
-            "1A": round(p_1a, 1),
-            "3A": round(p_3a, 1),
-            "2A": round(p_2a, 1),
-            "4A": round(p_4a, 1),
-        },
+        "bus_voltages_v": bus_voltages,
         "channels": channels_out,
     }
 
@@ -306,6 +231,7 @@ async def _refresh_crew(force_refresh: bool = False) -> CrewState:
 
 async def _crew_refresh_loop() -> None:
     try:
+        await _refresh_crew(force_refresh=False)
         while True:
             await asyncio.sleep(CACHE_TTL_SECONDS)
             await _refresh_crew(force_refresh=False)
@@ -315,20 +241,15 @@ async def _crew_refresh_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    await _refresh_crew(force_refresh=False)
     crew_task = asyncio.create_task(_crew_refresh_loop())
 
-    ls_client = LightstreamerClient("https://push.lightstreamer.com", "ISSLIVE")
-    ls_client.addListener(LSConnectionLogger())
+    recorder: Optional[ParquetRecorder] = None
+    if _enable_recording:
+        recorder = ParquetRecorder(state=iss_state, output_dir=_parquet_dir)
+        recorder.start()
 
-    sub = Subscription(
-        mode="MERGE",
-        items=list(ISS_CHANNELS.keys()),
-        fields=["Value", "Status.Class"],
-    )
-    sub.addListener(TwinListener())
-    ls_client.subscribe(sub)
-    ls_client.connect()
+    ls_manager = ISSLiveClientManager(state=iss_state)
+    ls_manager.start()
 
     loop = asyncio.get_running_loop()
     loop.call_later(0.8, webbrowser.open, APP_URL)
@@ -338,14 +259,12 @@ async def lifespan(app: FastAPI):
     finally:
         crew_task.cancel()
         await crew_task
-        try:
-            ls_client.unsubscribe(sub)
-            ls_client.disconnect()
-        except Exception:
-            pass
+        ls_manager.stop()
+        if recorder is not None:
+            recorder.stop()
 
 
-app = FastAPI(title="ISS Digital Twin - Fase 1", lifespan=lifespan)
+app = FastAPI(title="ISS Digital Twin", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -361,20 +280,33 @@ async def serve_dashboard():
 
 @app.get("/catalog")
 async def get_catalog():
-    """Devuelve metadatos, rangos nominales y explicaciones de los canales."""
-    return ISS_CHANNELS
+    catalog = {pui: dict(meta) for pui, meta in ISS_CHANNELS.items()}
+    ranges_path = ROOT_DIR / "data" / "parquet_clean" / "nominal_ranges.json"
+    if ranges_path.exists():
+        import json
+        for item in json.loads(ranges_path.read_text(encoding="utf-8")):
+            pui = item.get("pui")
+            if pui in catalog and item.get("nominal_calibrado"):
+                catalog[pui]["nominal"] = f"{item['nominal_calibrado']} (calibrado 24h)"
+    return catalog
 
-
-@app.get("/state")
-async def get_state():
-    return build_payload()
+@app.get("/alerts")
+async def get_alerts():
+    payload = build_payload()
+    return {
+        "timestamp_utc": payload["timestamp_utc"],
+        "link_state": payload["link_state"],
+        "eclipse_forecast": payload["eclipse_forecast"],
+        "alerts": payload["alerts"],
+    }
 
 
 @app.get("/crew")
 async def get_crew(refresh: bool = False) -> Optional[CrewState]:
-    if refresh or iss_state.crew is None:
+    current = iss_state.get_crew()
+    if refresh or current is None:
         return await _refresh_crew(force_refresh=refresh)
-    return iss_state.crew
+    return current
 
 
 @app.websocket("/ws")
@@ -388,7 +320,10 @@ async def websocket_stream(websocket: WebSocket):
         pass
 
 
-def main() -> None:
+def main(enable_recording: bool = False, parquet_dir: Path = PARQUET_DIR) -> None:
+    global _enable_recording, _parquet_dir
+    _enable_recording = enable_recording
+    _parquet_dir = parquet_dir
     uvicorn.run(app, host="127.0.0.1", port=8000)
 
 
