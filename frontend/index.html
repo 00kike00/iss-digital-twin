@@ -51,16 +51,25 @@
     ::-webkit-scrollbar-thumb { background: #233352; border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
 
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      overflow-x: auto;
+      overflow-y: auto;
+    }
+
     body {
       background: var(--bg);
       color: var(--text);
       font-family: var(--font-sans);
       min-height: 100vh;
+      min-width: 1380px;
+      width: 100%;
       height: auto;
       display: grid;
       grid-template-rows: 58px minmax(340px, 49vh) auto;
-      overflow-x: hidden;
-      overflow-y: auto;
+      overflow-x: visible;
+      overflow-y: visible;
       -webkit-font-smoothing: antialiased;
     }
 
