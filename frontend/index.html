@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ISS Digital Twin — Consola Interactiva</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛰️</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script type="importmap">
@@ -16,67 +20,165 @@
   </script>
   <style>
     :root {
-      --bg: #090d16;
-      --panel: #111827;
-      --panel-hover: #172033;
-      --border: #1f2937;
-      --text: #e5e7eb;
-      --muted: #9ca3af;
+      --bg: #050811;
+      --surface-1: #0b111f;
+      --surface-2: #10182b;
+      --panel: #0e1628;
+      --panel-hover: #15213b;
+      --border: #1d2b45;
+      --border-bright: rgba(56, 189, 248, 0.28);
+      --text: #f1f5f9;
+      --text-soft: #cbd5e1;
+      --muted: #8b9bb4;
       --cyan: #38bdf8;
+      --cyan-dim: rgba(56, 189, 248, 0.14);
+      --emerald: #10b981;
+      --emerald-dim: rgba(16, 185, 129, 0.16);
       --amber: #f59e0b;
+      --amber-dim: rgba(245, 158, 11, 0.16);
       --green: #22c55e;
+      --green-dim: rgba(34, 197, 94, 0.16);
       --red: #ef4444;
+      --red-dim: rgba(239, 68, 68, 0.18);
+      --font-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(5, 8, 17, 0.6); }
+    ::-webkit-scrollbar-thumb { background: #233352; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+
     body {
       background: var(--bg);
       color: var(--text);
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      height: 100vh;
+      font-family: var(--font-sans);
+      min-height: 100vh;
+      height: auto;
       display: grid;
-      grid-template-rows: 54px 50vh 1fr;
-      overflow: hidden;
+      grid-template-rows: 58px minmax(340px, 49vh) auto;
+      overflow-x: hidden;
+      overflow-y: auto;
+      -webkit-font-smoothing: antialiased;
     }
 
     /* HUD SUPERIOR */
     header {
-      background: var(--panel);
+      position: sticky;
+      top: 0;
+      background: linear-gradient(180deg, #0e1629 0%, #090f1d 100%);
       border-bottom: 1px solid var(--border);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
       display: flex;
       align-items: center;
       justify-content: space-between;
       padding: 0 16px;
       gap: 12px;
-      font-size: 0.85rem;
+      z-index: 1200;
     }
-    .brand { font-weight: 700; letter-spacing: 0.5px; color: var(--cyan); display: flex; align-items: center; gap: 8px; }
-    .hud-metrics { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+    .brand {
+      font-weight: 700;
+      letter-spacing: 0.6px;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-shrink: 0;
+    }
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.88rem;
+      color: var(--cyan);
+      text-shadow: 0 0 16px rgba(56, 189, 248, 0.35);
+    }
+    .brand-sub {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      color: var(--muted);
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .hud-metrics {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+    }
     .metric {
       cursor: pointer;
-      padding: 3px 6px;
-      border-radius: 4px;
-      transition: background 0.15s;
+      padding: 5px 10px;
+      border-radius: 6px;
+      background: rgba(16, 24, 43, 0.72);
+      border: 1px solid rgba(29, 43, 69, 0.85);
+      transition: all 0.16s ease;
+      white-space: nowrap;
     }
-    .metric:hover { background: var(--panel-hover); }
-    .metric span { color: var(--muted); font-size: 0.72rem; display: block; }
-    .metric strong { font-variant-numeric: tabular-nums; font-size: 0.9rem; }
+    .metric:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-bright);
+      transform: translateY(-1px);
+    }
+    .metric span {
+      color: var(--muted);
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      display: block;
+      text-transform: uppercase;
+    }
+    .metric strong {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
     .badge {
-      padding: 3px 9px;
-      border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: var(--font-mono);
       font-weight: 700;
-      font-size: 0.74rem;
-      letter-spacing: 0.5px;
+      font-size: 0.69rem;
+      letter-spacing: 0.4px;
       cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+      white-space: nowrap;
     }
-    .badge.aos { background: rgba(34, 197, 94, 0.18); color: var(--green); border: 1px solid var(--green); }
-    .badge.los { background: rgba(239, 68, 68, 0.18); color: var(--red); border: 1px solid var(--red); }
-    .badge.sun { background: rgba(245, 158, 11, 0.18); color: var(--amber); border: 1px solid var(--amber); }
-    .badge.eclipse { background: rgba(56, 189, 248, 0.15); color: var(--cyan); border: 1px solid var(--cyan); }
-    .badge.warn { background: rgba(245, 158, 11, 0.2); color: var(--amber); border: 1px solid var(--amber); }
-    .badge.crit { background: rgba(239, 68, 68, 0.25); color: #fca5a5; border: 1px solid var(--red); animation: pulse-crit 1.4s infinite; }
+    .badge:hover { transform: translateY(-1px); }
+    .badge::before {
+      content: '';
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+    .badge.aos { background: var(--green-dim); color: var(--green); border: 1px solid rgba(34, 197, 94, 0.45); }
+    .badge.los { background: var(--red-dim); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.5); }
+    .badge.sun { background: var(--amber-dim); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge.eclipse { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.45); }
+    .badge.warn { background: var(--amber-dim); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.5); }
+    .badge.crit {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fecaca;
+      border: 1px solid var(--red);
+      animation: pulse-crit 1.4s infinite;
+    }
     @keyframes pulse-crit {
       0%, 100% { box-shadow: 0 0 0 rgba(239, 68, 68, 0); }
-      50% { box-shadow: 0 0 10px rgba(239, 68, 68, 0.55); }
+      50% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.65); }
     }
 
     /* ZONA CENTRAL DIVIDIDA 2D / 3D */
@@ -93,11 +195,13 @@
       top: 10px;
       right: 12px;
       z-index: 1000;
-      background: rgba(9, 13, 22, 0.85);
+      background: rgba(9, 14, 26, 0.86);
+      backdrop-filter: blur(6px);
       border: 1px solid var(--border);
       padding: 4px 10px;
-      border-radius: 4px;
-      font-size: 0.74rem;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
       font-weight: 600;
       color: var(--cyan);
       pointer-events: none;
@@ -109,12 +213,14 @@
       z-index: 1000;
       display: flex;
       gap: 6px;
+      flex-wrap: wrap;
     }
     .btn-group {
       display: flex;
-      background: rgba(9, 13, 22, 0.9);
+      background: rgba(9, 14, 26, 0.9);
+      backdrop-filter: blur(6px);
       border: 1px solid var(--border);
-      border-radius: 5px;
+      border-radius: 6px;
       overflow: hidden;
     }
     .ctrl-btn {
@@ -122,14 +228,20 @@
       border: none;
       color: var(--muted);
       padding: 5px 10px;
-      font-size: 0.73rem;
+      font-family: var(--font-sans);
+      font-size: 0.72rem;
       font-weight: 600;
       cursor: pointer;
+      transition: all 0.15s;
     }
-    .ctrl-btn:hover { color: var(--text); }
+    .ctrl-btn:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
     .ctrl-btn.active {
-      background: rgba(56, 189, 248, 0.22);
+      background: rgba(56, 189, 248, 0.2);
       color: var(--cyan);
+    }
+    .ctrl-btn.ghost-active {
+      background: rgba(16, 185, 129, 0.22);
+      color: #34d399;
     }
     #map2d, #space2d-canvas, #canvas3d { width: 100%; height: 100%; display: block; }
     #space2d-canvas { display: none; }
@@ -139,11 +251,13 @@
       top: 10px;
       left: 12px;
       z-index: 1000;
-      background: rgba(9, 13, 22, 0.82);
+      background: rgba(9, 14, 26, 0.84);
+      backdrop-filter: blur(6px);
       border: 1px solid var(--border);
-      padding: 5px 9px;
-      border-radius: 4px;
-      font-size: 0.71rem;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
       display: flex;
       gap: 10px;
     }
@@ -151,288 +265,1183 @@
     .hover-tooltip-3d {
       position: absolute;
       pointer-events: none;
-      background: rgba(17, 24, 39, 0.95);
+      background: rgba(11, 17, 31, 0.95);
       border: 1px solid var(--cyan);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
       color: var(--text);
-      padding: 5px 9px;
-      border-radius: 4px;
-      font-size: 0.75rem;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.74rem;
       z-index: 1100;
       display: none;
     }
 
     /* PANEL INFERIOR TELEMETRÍA + INSPECTOR */
-    .telemetry-wrapper {
-      display: grid;
-      grid-template-columns: 1fr 390px;
+    .telemetry-wrapper,
+    .telemetry-wrapper.inspector-closed {
+      display: flex;
+      flex-direction: column;
       min-height: 0;
       background: var(--bg);
-    }
-    .telemetry-wrapper.inspector-closed {
-      grid-template-columns: 1fr 0px;
     }
     .telemetry-section {
       display: flex;
       flex-direction: column;
-      min-height: 0;
-      overflow: hidden;
+      overflow: visible;
+      background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.03), transparent 45%);
     }
+
+    /* BARRA DE PESTAÑAS Y BUSCADOR */
     .tabs-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: var(--panel);
+      background: var(--surface-1);
       border-bottom: 1px solid var(--border);
-      padding: 0 12px;
+      padding: 0 14px;
       gap: 10px;
     }
-    .tabs { display: flex; flex-wrap: wrap; }
+    .tabs { display: flex; flex-wrap: wrap; gap: 2px; }
     .tab-btn {
+      position: relative;
       background: none;
       border: none;
       color: var(--muted);
-      padding: 10px 14px;
-      font-size: 0.81rem;
+      padding: 10px 11px;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
       font-weight: 600;
+      letter-spacing: 0.2px;
       cursor: pointer;
       border-bottom: 2px solid transparent;
+      transition: color 0.15s, background 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
     }
-    .tab-btn.active { color: var(--cyan); border-bottom-color: var(--cyan); }
+    .tab-btn:hover {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.03);
+    }
+    .tab-btn.active {
+      color: var(--cyan);
+      border-bottom-color: var(--cyan);
+      background: linear-gradient(180deg, transparent 0%, rgba(56, 189, 248, 0.08) 100%);
+    }
+    .tab-pill {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-soft);
+    }
+    .tab-btn.active .tab-pill {
+      background: rgba(56, 189, 248, 0.22);
+      color: var(--cyan);
+    }
+
+    .search-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .search-icon {
+      position: absolute;
+      left: 9px;
+      width: 13px;
+      height: 13px;
+      color: var(--muted);
+      pointer-events: none;
+    }
     .search-input {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--text);
-      padding: 5px 10px;
-      border-radius: 4px;
-      font-size: 0.78rem;
-      width: 230px;
+      padding: 5px 10px 5px 28px;
+      border-radius: 6px;
+      font-family: var(--font-sans);
+      font-size: 0.76rem;
+      width: 225px;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    .search-input:focus { outline: none; border-color: var(--cyan); }
+    .search-input::placeholder { color: #64748b; }
+    .search-input:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
 
     .tab-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: 12px 16px;
+      padding: 14px 16px;
       display: none;
+      overflow: visible;
     }
     .tab-content.active { display: block; }
 
+    /* WIDGETS DE RESUMEN DE SUBSISTEMA */
     .widgets-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
       gap: 10px;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
+      margin-bottom: 14px;
       align-items: stretch;
     }
     .summary-card {
-      background: var(--panel);
+      background: linear-gradient(180deg, #111a2e 0%, #0c1323 100%);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 12px;
-      min-width: 150px;
+      border-top: 2px solid rgba(56, 189, 248, 0.45);
+      border-radius: 8px;
+      padding: 9px 12px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 5px;
     }
-    .summary-card .title { font-size: 0.7rem; color: var(--muted); }
-    .summary-card .val { font-size: 1rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .summary-card .title {
+      font-size: 0.64rem;
+      font-weight: 700;
+      letter-spacing: 0.55px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .summary-card .val {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .summary-bar-track {
+      width: 100%;
+      height: 4px;
+      background: rgba(15, 23, 42, 0.9);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 2px;
+    }
+    .summary-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #0284c7, #38bdf8);
+      transition: width 0.35s ease, background 0.35s ease;
+    }
+    .cmg-pills {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .cmg-pill {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+    .cmg-pill.off {
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--muted);
+      border-color: var(--border);
+    }
 
     .refresh-crew-btn {
-      background: rgba(56, 189, 248, 0.12);
-      border: 1px solid rgba(56, 189, 248, 0.38);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.18), rgba(56, 189, 248, 0.1));
+      border: 1px solid rgba(56, 189, 248, 0.42);
       color: var(--cyan);
-      border-radius: 6px;
-      padding: 0 14px;
-      font-size: 0.78rem;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-family: var(--font-sans);
+      font-size: 0.77rem;
       font-weight: 600;
       cursor: pointer;
-      transition: background 0.15s;
+      transition: all 0.16s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
-    .refresh-crew-btn:hover { background: rgba(56, 189, 248, 0.22); }
+    .refresh-crew-btn:hover {
+      background: rgba(56, 189, 248, 0.25);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.2);
+    }
     .refresh-crew-btn:disabled { opacity: 0.55; cursor: wait; }
 
+    /* TARJETAS DE TELEMETRÍA CON MICRO-SPARKLINE */
     .channels-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
-      gap: 8px;
+      grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+      gap: 9px;
     }
     .ch-card {
-      background: var(--panel);
+      background: linear-gradient(180deg, #10182b 0%, #0b111e 100%);
       border: 1px solid var(--border);
-      border-radius: 5px;
-      padding: 8px 10px;
+      border-radius: 8px;
+      padding: 9px 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.8rem;
+      gap: 10px;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+      transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
     }
-    .ch-card:hover { background: var(--panel-hover); border-color: #374151; }
-    .ch-card.selected { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
-    .ch-info .ch-name { font-weight: 600; color: var(--text); }
-    .ch-info .ch-pui { font-size: 0.68rem; color: var(--muted); font-family: monospace; }
-    .ch-val { font-family: monospace; font-size: 0.88rem; font-weight: 700; color: var(--cyan); text-align: right; }
+    .ch-card:hover {
+      background: var(--panel-hover);
+      border-color: rgba(56, 189, 248, 0.42);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+    .ch-card.selected {
+      border-color: var(--cyan);
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.14) 0%, rgba(14, 22, 40, 0.95) 100%);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.35), 0 6px 18px rgba(56, 189, 248, 0.12);
+    }
+    .ch-info { min-width: 0; flex: 1; }
+    .ch-info .ch-name {
+      font-weight: 600;
+      font-size: 0.8rem;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .ch-meta-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
+    }
+    .ch-live-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+      flex-shrink: 0;
+    }
+    .ch-live-dot.stale { background: #64748b; box-shadow: none; }
+    .ch-info .ch-pui {
+      font-size: 0.67rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+    .ch-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+      flex-shrink: 0;
+    }
+    .ch-val {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--cyan);
+      text-align: right;
+    }
+    .ch-val .ch-unit {
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-left: 3px;
+    }
     .ch-val.stale { color: var(--muted); }
+    .mini-spark {
+      width: 66px;
+      height: 16px;
+      display: block;
+      opacity: 0.85;
+    }
 
     /* TARJETAS DE TRIPULACIÓN */
     .crew-card {
-      background: var(--panel);
+      background: linear-gradient(180deg, #10182b 0%, #0b111e 100%);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 10px 12px;
+      border-radius: 8px;
+      padding: 11px 13px;
       display: flex;
-      flex-direction: column;
-      gap: 5px;
+      align-items: center;
+      gap: 11px;
       cursor: pointer;
-      transition: border-color 0.15s, background 0.15s;
+      transition: all 0.15s ease;
     }
-    .crew-card:hover { background: var(--panel-hover); border-color: #374151; }
-    .crew-card.selected { border-color: var(--cyan); background: rgba(56, 189, 248, 0.08); }
-    .crew-top {
+    .crew-card:hover {
+      background: var(--panel-hover);
+      border-color: rgba(56, 189, 248, 0.4);
+      transform: translateY(-1px);
+    }
+    .crew-card.selected {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+    }
+    .crew-avatar {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .crew-avatar.roscosmos { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5; }
+    .crew-avatar.esa { background: rgba(99, 102, 241, 0.16); border-color: rgba(99, 102, 241, 0.4); color: #a5b4fc; }
+    .crew-avatar.jaxa { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: #fcd34d; }
+    .crew-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .crew-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .crew-name { font-weight: 700; font-size: 0.86rem; color: var(--text); }
+    .crew-agency {
+      font-size: 0.65rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.12);
+      color: var(--text-soft);
+      border: 1px solid var(--border);
+    }
+    .crew-role { font-size: 0.76rem; font-weight: 600; color: var(--cyan); }
+    .crew-role.commander { color: var(--amber); }
+    .crew-role.pilot { color: var(--green); }
+    .crew-exp { font-size: 0.69rem; color: var(--muted); font-family: var(--font-mono); }
+
+    /* ALERTAS OPERATIVAS E HISTORIAL DE EVENTOS */
+    .section-subhead {
+      font-size: 0.7rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      letter-spacing: 0.55px;
+      color: var(--cyan);
+      text-transform: uppercase;
+      margin-bottom: 8px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       gap: 8px;
     }
-    .crew-name { font-weight: 700; font-size: 0.88rem; color: var(--text); }
-    .crew-agency {
-      font-size: 0.69rem;
-      font-weight: 700;
-      font-family: monospace;
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(148, 163, 184, 0.14);
-      color: #cbd5e1;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-    }
-    .crew-role {
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--cyan);
-    }
-    .crew-role.commander { color: var(--amber); }
-    .crew-role.pilot { color: var(--green); }
-    .crew-exp { font-size: 0.71rem; color: var(--muted); }
-
-    /* ALERTAS OPERATIVAS */
     .alerts-list {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
       gap: 10px;
+      margin-bottom: 16px;
     }
     .alert-card {
-      background: var(--panel);
+      background: linear-gradient(180deg, #10182b 0%, #0b111e 100%);
       border: 1px solid var(--border);
       border-left: 4px solid var(--green);
-      border-radius: 6px;
-      padding: 10px 12px;
+      border-radius: 8px;
+      padding: 11px 13px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 7px;
       cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
+      transition: all 0.15s;
     }
-    .alert-card:hover { background: var(--panel-hover); }
+    .alert-card:hover { background: var(--panel-hover); transform: translateY(-1px); }
     .alert-card.INFO { border-left-color: var(--cyan); }
     .alert-card.WARNING { border-left-color: var(--amber); }
     .alert-card.CRITICAL { border-left-color: var(--red); }
     .alert-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-    .alert-title { font-weight: 700; font-size: 0.86rem; color: var(--text); }
+    .alert-title { font-weight: 700; font-size: 0.85rem; color: var(--text); }
     .alert-tag {
-      font-size: 0.68rem;
+      font-size: 0.65rem;
       font-weight: 700;
-      font-family: monospace;
-      padding: 2px 6px;
+      font-family: var(--font-mono);
+      padding: 2px 7px;
       border-radius: 4px;
-      background: rgba(148, 163, 184, 0.15);
-      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-soft);
+      white-space: nowrap;
     }
-    .alert-msg { font-size: 0.79rem; color: #d1d5db; line-height: 1.4; }
+    .alert-msg { font-size: 0.78rem; color: var(--text-soft); line-height: 1.45; }
     .alert-rec {
-      font-size: 0.75rem;
-      color: var(--cyan);
+      font-size: 0.74rem;
+      color: #bae6fd;
       background: rgba(56, 189, 248, 0.08);
-      padding: 5px 8px;
-      border-radius: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.2);
+      padding: 6px 9px;
+      border-radius: 6px;
     }
 
-    /* PANEL INSPECTOR LATERAL */
-    .inspector-pane {
-      background: var(--panel);
-      border-left: 1px solid var(--border);
-      padding: 14px 16px;
+    .history-panel {
+      background: linear-gradient(180deg, #0e1628 0%, #0a101d 100%);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+    }
+    .history-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 9px;
+      margin-bottom: 9px;
+      border-bottom: 1px solid rgba(29, 43, 69, 0.75);
+    }
+    .history-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    .hist-filter-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .hist-filter-btn:hover { color: var(--text); border-color: var(--border-bright); }
+    .hist-filter-btn.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+    .history-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 250px;
       overflow-y: auto;
+    }
+    .event-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--cyan);
+      border-radius: 6px;
+      padding: 8px 11px;
+      display: grid;
+      grid-template-columns: 88px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .event-row:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-bright);
+    }
+    .event-row.CRITICAL { border-left-color: var(--red); }
+    .event-row.WARNING { border-left-color: var(--amber); }
+    .event-row.INFO { border-left-color: var(--cyan); }
+    .event-row.RESOLVED, .event-row.NOMINAL { border-left-color: var(--green); }
+    .event-time-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      font-family: var(--font-mono);
+    }
+    .event-hms {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .event-utc-tag {
+      font-size: 0.62rem;
+      color: var(--muted);
+    }
+    .event-body-col {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .event-title-line {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+    .event-title {
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .event-detail {
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      line-height: 1.38;
+    }
+    .event-badges-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+    .duration-pill {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      white-space: nowrap;
+    }
+
+    /* SIMULACIÓN WHAT-IF Y ACTUACIÓN HIL */
+    .sim-split {
+      display: grid;
+      grid-template-columns: 415px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+    .form-box {
+      background: linear-gradient(180deg, #10182b 0%, #0b111e 100%);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .form-box-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--cyan);
+      letter-spacing: 0.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 6px;
+      border-bottom: 1px solid rgba(29, 43, 69, 0.7);
+    }
+    .solver-box {
+      background: rgba(5, 8, 17, 0.65);
+      border: 1px solid rgba(16, 185, 129, 0.28);
+      border-radius: 7px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .solver-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.67rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      color: #34d399;
+      letter-spacing: 0.4px;
+    }
+    .solver-row {
+      display: grid;
+      grid-template-columns: 1fr 82px auto;
+      gap: 6px;
+      align-items: center;
+    }
+    .solver-btn {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.24), rgba(5, 150, 105, 0.16));
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #a7f3d0;
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .solver-btn:hover {
+      background: rgba(16, 185, 129, 0.34);
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.22);
+    }
+    .solver-btn:disabled { opacity: 0.55; cursor: wait; }
+    .solver-note {
+      font-size: 0.69rem;
+      font-family: var(--font-mono);
+      color: #a7f3d0;
+      line-height: 1.38;
+      display: none;
+    }
+
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .preset-btn {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-soft);
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .preset-btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .field-group label {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .field-input, .field-select {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.77rem;
+      font-family: var(--font-mono);
+      width: 100%;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
+    .action-btn-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 7px;
+    }
+    .primary-action-btn {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.24), rgba(2, 132, 199, 0.18));
+      border: 1px solid var(--cyan);
+      color: #e0f2fe;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-family: var(--font-sans);
+      font-size: 0.77rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      cursor: pointer;
+      transition: all 0.16s;
+    }
+    .primary-action-btn:hover {
+      background: linear-gradient(180deg, rgba(56, 189, 248, 0.34), rgba(2, 132, 199, 0.28));
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.25);
+    }
+    .primary-action-btn:disabled { opacity: 0.55; cursor: wait; }
+
+    .promote-hil-btn {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.14));
+      border: 1px solid rgba(245, 158, 11, 0.55);
+      color: #fde68a;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-family: var(--font-sans);
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .promote-hil-btn:hover {
+      background: rgba(245, 158, 11, 0.32);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.24);
+    }
+
+    .chart-box {
+      background: linear-gradient(180deg, #10182b 0%, #0b111e 100%);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .chart-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    #whatif-canvas {
+      width: 100%;
+      height: 195px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 245px;
+      overflow-y: auto;
+    }
+    .audit-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--cyan);
+      border-radius: 6px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .audit-card:hover { background: var(--panel-hover); border-color: var(--border-bright); }
+    .audit-card.EXECUTED { border-left-color: var(--green); }
+    .audit-card.BLOCKED_BY_GOVERNANCE { border-left-color: var(--red); }
+    .audit-card.PLANT_OFFLINE { border-left-color: var(--amber); }
+
+    /* MEJORAS VISUALES WHAT-IF Y ACTUACIÓN HIL */
+    .op-banner {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.1) 0%, rgba(16, 24, 43, 0.85) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-left: 4px solid var(--cyan);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .op-banner-text {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-width: 780px;
+    }
+    .op-banner-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .op-banner-desc {
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      line-height: 1.42;
+    }
+    .flow-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+    }
+    .flow-step {
+      background: rgba(5, 8, 17, 0.75);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 5px;
+      color: var(--cyan);
+      font-weight: 600;
+    }
+    .flow-arrow { color: var(--muted); font-weight: 700; }
+
+    .summary-card .sub-hint {
+      font-size: 0.64rem;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .rtn-legend {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: rgba(5, 8, 17, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+    }
+    .rtn-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .rtn-item strong {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--cyan);
+    }
+    .rtn-item span {
+      font-size: 0.64rem;
+      color: var(--muted);
+      line-height: 1.28;
+    }
+
+    .slider-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(5, 8, 17, 0.42);
+      border: 1px solid rgba(29, 43, 69, 0.75);
+      border-radius: 6px;
+      padding: 6px 8px;
+    }
+    .slider-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .slider-top label {
+      font-size: 0.66rem;
+      font-weight: 600;
+      color: var(--text-soft);
+    }
+    .slider-num {
+      width: 68px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--cyan);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-align: right;
+    }
+    .range-input {
+      width: 100%;
+      accent-color: var(--cyan);
+      cursor: pointer;
+      height: 4px;
+    }
+
+    .diagnosis-box {
+      background: rgba(5, 8, 17, 0.72);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--emerald);
+      border-radius: 6px;
+      padding: 9px 11px;
+      font-size: 0.74rem;
+      color: var(--text-soft);
+      line-height: 1.45;
+    }
+    .diagnosis-box.warn { border-left-color: var(--amber); }
+    .diagnosis-box.crit { border-left-color: var(--red); }
+
+    /* TARJETAS SELECTORAS DE COMANDO HIL */
+    .cmd-cards-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .cmd-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px 9px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+    .cmd-card:hover {
+      background: var(--panel-hover);
+      border-color: var(--border-bright);
+    }
+    .cmd-card.selected {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25);
+    }
+    .cmd-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+    }
+    .cmd-card-title {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .cmd-card-desc {
+      font-size: 0.67rem;
+      color: var(--muted);
+      line-height: 1.32;
+    }
+    .risk-mini {
+      font-family: var(--font-mono);
+      font-size: 0.59rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    .risk-mini.low { background: var(--green-dim); color: var(--green); }
+    .risk-mini.mod { background: var(--amber-dim); color: #fcd34d; }
+    .risk-mini.crit { background: var(--red-dim); color: #fca5a5; }
+
+    .gov-rule-box {
+      background: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.72rem;
+      color: #fde68a;
+      line-height: 1.38;
+    }
+    .gov-rule-box.low {
+      background: rgba(34, 197, 94, 0.08);
+      border-color: rgba(34, 197, 94, 0.3);
+      color: #bbf7d0;
+    }
+    .gov-rule-box.crit {
+      background: rgba(239, 68, 68, 0.1);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+    }
+
+    .dispatch-feedback {
+      display: none;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      line-height: 1.38;
+    }
+    .dispatch-feedback.EXECUTED {
+      display: block;
+      background: var(--green-dim);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #bbf7d0;
+    }
+    .dispatch-feedback.BLOCKED_BY_GOVERNANCE {
+      display: block;
+      background: var(--red-dim);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fecaca;
+    }
+    .dispatch-feedback.PLANT_OFFLINE {
+      display: block;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.5);
+      color: #fde68a;
+    }
+
+    /* PANEL INSPECTOR INFERIOR */
+    .inspector-pane {
+      width: 100%;
+      height: auto;
+      overflow: visible;
+      background: linear-gradient(180deg, #0e1629 0%, #090f1c 100%);
+      border-top: 1px solid var(--border-bright);
+      padding: 14px 16px 18px;
       display: flex;
       flex-direction: column;
       gap: 10px;
     }
-    .telemetry-wrapper.inspector-closed .inspector-pane { display: none; }
-    .insp-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .insp-title { font-size: 0.98rem; font-weight: 700; color: var(--cyan); }
-    .insp-sub { font-size: 0.72rem; font-family: monospace; color: var(--muted); }
+    .telemetry-wrapper.inspector-closed .inspector-pane,
+    .telemetry-wrapper.inspector-closed ~ .inspector-pane {
+      display: none;
+    }
+    .insp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(29, 43, 69, 0.7);
+    }
+    .insp-title { font-size: 0.96rem; font-weight: 700; color: var(--cyan); line-height: 1.25; }
+    .insp-sub { font-size: 0.7rem; font-family: var(--font-mono); color: var(--muted); margin-top: 2px; }
     .close-btn {
-      background: none;
+      background: rgba(15, 23, 42, 0.8);
       border: 1px solid var(--border);
       color: var(--muted);
-      border-radius: 4px;
-      padding: 2px 7px;
+      border-radius: 5px;
+      padding: 3px 8px;
       cursor: pointer;
       font-size: 0.75rem;
+      transition: all 0.15s;
     }
+    .close-btn:hover { color: var(--text); border-color: var(--cyan); }
     .insp-value-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 8px 12px;
+      background: linear-gradient(135deg, #070c17 0%, #0d1629 100%);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: 8px;
+      padding: 10px 12px;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
+      gap: 8px;
     }
-    .insp-big-val { font-size: 1.25rem; font-weight: 700; font-family: monospace; color: var(--text); }
-    .insp-nominal { font-size: 0.74rem; color: var(--green); }
+    .insp-big-val {
+      font-size: 1.24rem;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+    .insp-nominal {
+      font-size: 0.7rem;
+      font-family: var(--font-mono);
+      color: var(--green);
+      background: var(--green-dim);
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
     .insp-desc {
-      font-size: 0.81rem;
-      line-height: 1.45;
-      color: #d1d5db;
-      background: rgba(9, 13, 22, 0.5);
-      padding: 9px 11px;
-      border-radius: 6px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: var(--text-soft);
+      background: rgba(15, 23, 42, 0.65);
+      padding: 10px 12px;
+      border-radius: 7px;
       border-left: 3px solid var(--cyan);
     }
     #sparkline-canvas {
       width: 100%;
-      height: 110px;
+      height: 120px;
       background: var(--bg);
       border: 1px solid var(--border);
-      border-radius: 6px;
+      border-radius: 7px;
     }
     .related-chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip-btn {
       background: var(--bg);
       border: 1px solid var(--border);
       color: var(--cyan);
-      font-size: 0.72rem;
-      padding: 4px 8px;
-      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 5px 9px;
+      border-radius: 5px;
       cursor: pointer;
+      transition: all 0.14s;
     }
-    .chip-btn:hover { border-color: var(--cyan); }
+    .chip-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    /* LAYOUT APILADO A ANCHO COMPLETO PARA WHAT-IF */
+    .sim-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .sim-top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .sim-params-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .param-explain {
+      font-size: 0.68rem;
+      color: var(--muted);
+      line-height: 1.38;
+      margin-top: 2px;
+    }
+    .param-explain strong {
+      color: var(--text-soft);
+      font-weight: 600;
+    }
+    .horizon-action-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(5, 8, 17, 0.42);
+      border: 1px solid rgba(29, 43, 69, 0.75);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+    .chart-legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--muted);
+      padding: 2px 2px 0;
+    }
+    .chart-legend-strip span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    #tab-SIM #whatif-canvas {
+      height: 235px;
+    }
+    @media (max-width: 1100px) {
+      .sim-top-grid, .sim-params-grid-3 {
+        grid-template-columns: 1fr;
+      }
+    }
   </style>
 </head>
 <body>
 
   <header>
     <div class="brand">
-      <span>ISS DIGITAL TWIN</span>
+      <span class="brand-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        ISS DIGITAL TWIN
+      </span>
+      <span class="brand-sub">SIL/HIL</span>
       <span id="badge-signal" class="badge los" data-explain="signal">CONECTANDO</span>
       <span id="badge-eclipse" class="badge sun" data-explain="eclipse">SOL</span>
-      <span id="badge-alert" class="badge aos" title="Ver consola de alertas operativas">OPERACIÓN NOMINAL</span>
+      <span id="badge-alert" class="badge aos" title="Ver consola de alertas e historial de eventos">OPERACIÓN NOMINAL</span>
+      <span id="badge-override" class="badge warn" style="display:none;" title="Están activos datos sintéticos de prueba">MODO TEST ACTIVO</span>
+      <button type="button" id="btn-global-reset" class="close-btn" style="border-color: rgba(56, 189, 248, 0.45); color: var(--cyan); font-weight: 700;" title="Borra simulaciones What-If del mapa y restaura la telemetría real">↺ RESET LIVE</button>
     </div>
     <div class="hud-metrics">
       <div class="metric" data-explain="altitude"><span>ALTITUD</span><strong id="hud-alt">-- km</strong></div>
-      <div class="metric" data-explain="dist"><span>DIST. CENTRO TIERRA</span><strong id="hud-dist">-- km</strong></div>
+      <div class="metric" data-explain="dist"><span>RADIO ORBITAL</span><strong id="hud-dist">-- km</strong></div>
       <div class="metric" data-explain="velocity"><span>VELOCIDAD</span><strong id="hud-vel">-- km/s</strong></div>
       <div class="metric" data-pui="USLAB000032"><span>LAT / LON</span><strong id="hud-latlon">-- / --</strong></div>
       <div class="metric" data-pui="USLAB000039"><span>MASA TOTAL</span><strong id="hud-mass">-- kg</strong></div>
-      <div class="metric" data-pui="S4000001"><span>TENSIÓN BUS (1A-4B)</span><strong id="hud-voltage">-- V</strong></div>
+      <div class="metric" data-pui="S4000001"><span>BUS (1A-4B)</span><strong id="hud-voltage">-- V</strong></div>
       <div class="metric" id="hud-crew-metric"><span>TRIPULACIÓN</span><strong id="hud-crew">-- pers.</strong></div>
       <div class="metric" data-pui="TIME_000001"><span>UTC</span><strong id="hud-utc">--:--:--</strong></div>
     </div>
@@ -448,6 +1457,9 @@
         </div>
         <div class="btn-group" id="follow-group">
           <button class="ctrl-btn active" id="btn-follow-iss">Seguir ISS: ON</button>
+        </div>
+        <div class="btn-group" id="ghost-group" style="display:none;">
+          <button class="ctrl-btn ghost-active" id="btn-toggle-ghost">Órbita What-If: ON</button>
         </div>
       </div>
       <div id="map2d"></div>
@@ -477,14 +1489,23 @@
     <section class="telemetry-section">
       <div class="tabs-bar">
         <div class="tabs">
-          <button class="tab-btn active" data-tab="GNC">GNC (Órbita y CMGs)</button>
-          <button class="tab-btn" data-tab="EPS">EPS (Paneles y Energía)</button>
-          <button class="tab-btn" data-tab="ECLSS">ECLSS (Soporte Vital)</button>
-          <button class="tab-btn" data-tab="TCS">TCS (Control Térmico)</button>
-          <button class="tab-btn" data-tab="CREW">CREW (<span id="tab-crew-count">--</span>)</button>
-          <button class="tab-btn" data-tab="ALERTS">ALERTAS (<span id="tab-alerts-count">0</span>)</button>
+          <button class="tab-btn active" data-tab="GNC">GNC · Órbita</button>
+          <button class="tab-btn" data-tab="EPS">EPS · Energía</button>
+          <button class="tab-btn" data-tab="ECLSS">ECLSS · Vital</button>
+          <button class="tab-btn" data-tab="TCS">TCS · Térmico</button>
+          <button class="tab-btn" data-tab="CREW">CREW <span class="tab-pill" id="tab-crew-count">--</span></button>
+          <button class="tab-btn" data-tab="ALERTS">ALERTAS <span class="tab-pill" id="tab-alerts-count">0</span></button>
+          <button class="tab-btn" data-tab="SIM">WHAT-IF</button>
+          <button class="tab-btn" data-tab="ACT">ACTUACIÓN HIL</button>
+          <button class="tab-btn" data-tab="INJECT">TEST ALARMAS <span class="tab-pill" id="tab-inject-pill">REAL</span></button>
         </div>
-        <input type="text" id="channel-search" class="search-input" placeholder="Filtrar canal, PUI o tripulante..." />
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="channel-search" class="search-input" placeholder="Filtrar canal, PUI o evento..." />
+        </div>
       </div>
 
       <div id="tab-GNC" class="tab-content active">
@@ -506,11 +1527,537 @@
         <div class="widgets-row" id="crew-widgets"></div>
         <div class="channels-grid" id="grid-CREW"></div>
       </div>
+
+      <!-- PESTAÑA ALERTAS E HISTORIAL CRONOLÓGICO DE EVENTOS -->
       <div id="tab-ALERTS" class="tab-content">
         <div class="widgets-row" id="alerts-widgets"></div>
+
+        <div class="section-subhead">
+          <span>ESTADO OPERATIVO EN TIEMPO REAL</span>
+        </div>
         <div class="alerts-list" id="list-ALERTS"></div>
+
+        <div class="history-panel">
+          <div class="history-toolbar">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <span style="font-size:0.72rem; font-weight:700; font-family:var(--font-mono); color:var(--cyan);">
+                HISTORIAL DE EVENTOS Y ALERTAS (UTC) · <span id="history-count">0</span>
+              </span>
+              <div class="history-filters">
+                <button type="button" class="hist-filter-btn active" data-hist-cat="ALL">Todos</button>
+                <button type="button" class="hist-filter-btn" data-hist-cat="LINK">Señal AOS/LOS</button>
+                <button type="button" class="hist-filter-btn" data-hist-cat="ALERT">Alertas</button>
+                <button type="button" class="hist-filter-btn" data-hist-cat="ORBIT">Órbita / Eclipse</button>
+                <button type="button" class="hist-filter-btn" data-hist-cat="ACTUATION">Actuación HIL</button>
+                <button type="button" class="hist-filter-btn" data-hist-cat="SYSTEM">Sistema</button>
+              </div>
+            </div>
+            <div class="history-actions">
+              <button type="button" id="btn-export-history" class="preset-btn">Exportar JSON</button>
+              <button type="button" id="btn-clear-history" class="preset-btn">Limpiar</button>
+            </div>
+          </div>
+          <div class="history-list" id="list-EVENT-HISTORY">
+            <div style="color:var(--muted); font-size:0.78rem;">Esperando transiciones de estado en la sesión...</div>
+          </div>
+        </div>
       </div>
-    </section>
+
+      <!-- PESTAÑA SIMULACIÓN CONTRAFACTUAL (WHAT-IF) -->
+      <div id="tab-SIM" class="tab-content">
+        <div class="op-banner">
+          <div class="op-banner-text">
+            <div class="op-banner-title">LABORATORIO CONTRAFACTUAL (SANDBOX ORBITAL Y DE SUBSISTEMAS)</div>
+            <div class="op-banner-desc">
+              Clona el estado vivo de la ISS y propaga dos universos en paralelo (<strong>Órbita Base</strong> vs. <strong>Escenario Simulado</strong>) mediante integrador <strong>RK4+J2</strong> y ecuación de <strong>Tsiolkovsky</strong>. Ningún parámetro modifica la telemetría real ni envía comandos hasta que pulses <em>Enviar Δv a HIL</em>.
+            </div>
+          </div>
+          <div class="flow-pills">
+            <span class="flow-step">1. Vector Vivo J2000</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step">2. Perturbación / Δv</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step">3. Órbita Fantasma 2D</span>
+          </div>
+        </div>
+
+        <div class="widgets-row" id="sim-widgets">
+          <div class="summary-card">
+            <div class="title">PROPELENTE ESTIMADO</div>
+            <div class="val" id="sim-kpi-prop">-- kg</div>
+            <div class="sub-hint">Tsiolkovsky · Isp 300 s</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">Δ SEMIEJE / PERIGEO</div>
+            <div class="val" id="sim-kpi-sma">-- / --</div>
+            <div class="sub-hint">Ganancia neta de altura</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">SEPARACIÓN FINAL</div>
+            <div class="val" id="sim-kpi-sep">-- km</div>
+            <div class="sub-hint">Deriva respecto a ISS real</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">SATURACIÓN CMG FINAL</div>
+            <div class="val" id="sim-kpi-cmg">-- %</div>
+            <div class="sub-hint">Umbral precaución: 80 %</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">TEMP. CABINA FINAL</div>
+            <div class="val" id="sim-kpi-temp">-- °C</div>
+            <div class="sub-hint">Límite confort: 27.0 °C</div>
+          </div>
+        </div>
+
+        <div class="sim-stack">
+          <!-- CAJA 1 (ANCHO COMPLETO): CONFIGURACIÓN DEL ESCENARIO -->
+          <div class="form-box">
+            <div class="form-box-title">
+              <span>1. CONFIGURACIÓN DEL ESCENARIO Y PARÁMETROS FÍSICOS</span>
+              <span id="sim-source-tag" style="font-size:0.68rem; font-family:var(--font-mono); color:var(--cyan);">Listo</span>
+            </div>
+
+            <!-- FILA SUPERIOR: CÁLCULO INVERSO + ESCENARIOS RÁPIDOS -->
+            <div class="sim-top-grid">
+              <!-- MODO INVERSO: TARGET SOLVER -->
+              <div class="solver-box">
+                <div class="solver-header">
+                  <span>OPCIÓN A · CÁLCULO INVERSO (¿QUÉ Δv NECESITO PARA UNA META?)</span>
+                  <span>Vis-Viva + Secante</span>
+                </div>
+                <div class="solver-row">
+                  <select id="solver-objective" class="field-select" title="Selecciona la meta orbital deseada">
+                    <option value="DELTA_SMA">Subir/bajar semieje mayor Δa (km)</option>
+                    <option value="TARGET_MEAN_ALT">Alcanzar altitud media objetivo (km)</option>
+                    <option value="TARGET_PERIGEE">Fijar altitud de perigeo objetivo (km)</option>
+                    <option value="DELTA_INCLINATION">Cambiar inclinación orbital Δi (°)</option>
+                  </select>
+                  <input id="solver-target-val" class="field-input" type="number" step="0.1" value="2.5" />
+                  <button type="button" id="btn-solve-target" class="solver-btn">Calcular Δv</button>
+                </div>
+                <div class="param-explain">
+                  Introduce el objetivo geométrico deseado y el solucionador calculará automáticamente el vector <strong>Δv (R, T, N)</strong> óptimo y el consumo de propelente.
+                </div>
+                <div id="solver-note" class="solver-note"></div>
+              </div>
+
+              <!-- ESCENARIOS PREDEFINIDOS -->
+              <div class="solver-box" style="border-color: rgba(56, 189, 248, 0.25);">
+                <div class="solver-header" style="color: var(--cyan);">
+                  <span>OPCIÓN B · PLANTILLAS RÁPIDAS DE ENSAYO OPERATIVO</span>
+                  <span>1-Clic</span>
+                </div>
+                <div class="preset-row">
+                  <button type="button" class="preset-btn" data-preset="reboost" title="Aumenta velocidad tangencial para elevar la órbita">Reboost (+2.0 m/s T)</button>
+                  <button type="button" class="preset-btn" data-preset="plane" title="Impulso lateral fuera del plano orbital">Cambio Plano (+3.0 m/s N)</button>
+                  <button type="button" class="preset-btn" data-preset="cmg" title="Simula acumulación rápida de momento angular en giróscopos">Estrés CMG (4×)</button>
+                  <button type="button" class="preset-btn" data-preset="thermal" title="Simula carga térmica adicional en cabina">Sobrecarga Térmica (+4 °C)</button>
+                  <button type="button" class="preset-btn" data-preset="reset">Restablecer</button>
+                </div>
+                <div class="param-explain">
+                  Carga casos típicos de operación: <strong>Reboost</strong> (compensación de arrastre atmosférico), <strong>Cambio de Plano</strong> (ajuste de nodo), <strong>Estrés CMG</strong> (saturación de giróscopos) o <strong>Sobrecarga Térmica</strong> (fallo parcial de radiadores).
+                </div>
+              </div>
+            </div>
+
+            <!-- FILA MEDIA: IMPULSO PROPULSIVO Δv EN EJES ORBITALES RTN -->
+            <div class="sim-params-grid-3">
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="sim-dvr">Δv Radial · Eje R (m/s)</label>
+                  <input id="sim-dvr" class="slider-num" type="number" step="0.1" min="-15" max="15" value="0.0" />
+                </div>
+                <input id="range-dvr" class="range-input" type="range" step="0.1" min="-10" max="10" value="0.0" />
+                <div class="param-explain">
+                  <strong>Vector nadir/cenit:</strong> Impulso perpendicular a la velocidad dentro del plano orbital. Rota el eje mayor y modifica la <strong>excentricidad (e)</strong> sin apenas alterar el período orbital.
+                </div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="sim-dvt">Δv Tangencial · Eje T (m/s)</label>
+                  <input id="sim-dvt" class="slider-num" type="number" step="0.1" min="-15" max="15" value="1.5" />
+                </div>
+                <input id="range-dvt" class="range-input" type="range" step="0.1" min="-10" max="10" value="1.5" />
+                <div class="param-explain">
+                  <strong>Dirección de vuelo (progrado/retrógrado):</strong> El eje más eficiente para maniobras de elevación. Cada <strong>+1.0 m/s</strong> eleva el semieje mayor en ~<strong>1.75 km</strong>.
+                </div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="sim-dvn">Δv Normal · Eje N (m/s)</label>
+                  <input id="sim-dvn" class="slider-num" type="number" step="0.1" min="-15" max="15" value="0.0" />
+                </div>
+                <input id="range-dvn" class="range-input" type="range" step="0.1" min="-10" max="10" value="0.0" />
+                <div class="param-explain">
+                  <strong>Fuera del plano orbital:</strong> Perpendicular al momento angular. Modifica la <strong>inclinación (i = 51.6°)</strong> y el nodo ascendente con alto consumo de propelente.
+                </div>
+              </div>
+            </div>
+
+            <!-- FILA INFERIOR: PERTURBACIONES DE SUBSISTEMAS + HORIZONTE Y EJECUCIÓN -->
+            <div class="sim-params-grid-3">
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="sim-cmg-mult">Par Perturbador CMG (× nominal)</label>
+                  <input id="sim-cmg-mult" class="slider-num" type="number" step="0.1" min="0" max="10" value="1.0" />
+                </div>
+                <input id="range-cmg-mult" class="range-input" type="range" step="0.1" min="0.5" max="6" value="1.0" />
+                <div class="param-explain">
+                  <strong>Control de Actitud (GNC):</strong> Multiplica el par aerodinámico y gravitatorio externo. Valores <strong>&gt; 1.0×</strong> simulan asimetrías de paneles o acoplamientos que saturan los CMG (alerta al <strong>80 %</strong>).
+                </div>
+              </div>
+
+              <div class="slider-field">
+                <div class="slider-top">
+                  <label for="sim-heat-off">Carga Térmica en Cabina (°C)</label>
+                  <input id="sim-heat-off" class="slider-num" type="number" step="0.2" min="-5" max="15" value="0.0" />
+                </div>
+                <input id="range-heat-off" class="range-input" type="range" step="0.2" min="-3" max="8" value="0.0" />
+                <div class="param-explain">
+                  <strong>Control Térmico (TCS / ECLSS):</strong> Desviación neta sobre el equilibrio térmico del US Lab (~23.5 °C). Evalúa cuánto tiempo tarda la cabina en cruzar el límite operativo de <strong>27.0 °C</strong>.
+                </div>
+              </div>
+
+              <div class="horizon-action-card">
+                <div class="form-grid-2">
+                  <div class="field-group">
+                    <label for="sim-horizon">Horizonte (min)</label>
+                    <input id="sim-horizon" class="field-input" type="number" min="15" max="240" value="90" />
+                  </div>
+                  <div class="field-group">
+                    <label for="sim-step">Muestreo RK4 (s)</label>
+                    <input id="sim-step" class="field-input" type="number" min="10" max="120" value="30" />
+                  </div>
+                </div>
+                <div class="param-explain">
+                  <strong>Ventana temporal:</strong> 90 min equivale a ~1 órbita completa; hasta 240 min (~2.6 órbitas) para estudiar deriva acumulada.
+                </div>
+                <div class="action-btn-row">
+                  <button type="button" id="btn-run-sim" class="primary-action-btn">Simular Escenario</button>
+                  <button type="button" id="btn-promote-hil" class="promote-hil-btn" title="Traslada el vector Δv calculado a la consola de Actuación HIL">Enviar Δv a HIL →</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CAJA 2 (ANCHO COMPLETO): EVOLUCIÓN COMPARADA -->
+          <div class="chart-box">
+            <div class="chart-toolbar">
+              <span style="font-size:0.75rem; font-weight:700; color:var(--text);" id="whatif-chart-title">
+                2. EVOLUCIÓN COMPARADA (BASE vs. ESCENARIO · MUEVE EL CURSOR PARA INSPECCIONAR EN EL MAPA 2D)
+              </span>
+              <div class="btn-group">
+                <button type="button" class="ctrl-btn active" data-sim-metric="alt">Altitud Geodésica (km)</button>
+                <button type="button" class="ctrl-btn" data-sim-metric="sep">Separación Relativa (km)</button>
+                <button type="button" class="ctrl-btn" data-sim-metric="cmg">Saturación CMG (%)</button>
+                <button type="button" class="ctrl-btn" data-sim-metric="temp">Temperatura Cabina (°C)</button>
+              </div>
+            </div>
+
+            <div class="chart-legend-strip">
+              <span><i class="dot" style="background:#94a3b8"></i>Línea discontinua: Órbita real sin maniobra (Base)</span>
+              <span><i class="dot" style="background:#10b981"></i>Línea continua: Escenario simulado (What-If)</span>
+              <span><i class="dot" style="background:#1e293b; border:1px solid #475569"></i>Franjas oscuras: Tránsito por eclipse orbital</span>
+            </div>
+
+            <canvas id="whatif-canvas"></canvas>
+
+            <div id="sim-summary-line" class="diagnosis-box">
+              <strong>Listo para simular:</strong> Ajusta los deslizadores RTN, carga una plantilla rápida o usa el cálculo inverso y pulsa <em>Simular Escenario</em> para proyectar la órbita fantasma en verde sobre el mapa 2D.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA ACTUACIÓN BIDIRECCIONAL Y GOBERNANZA HIL/SIL -->
+      <div id="tab-ACT" class="tab-content">
+        <div class="op-banner">
+          <div class="op-banner-text">
+            <div class="op-banner-title">CONSOLA DE ACTUACIÓN BIDIRECCIONAL Y GOBERNANZA (HIL / SIL)</div>
+            <div class="op-banner-desc">
+              Envía consignas de control hacia el simulador de planta física (<code>:8001</code>). Cada comando pasa por un <strong>motor de gobernanza</strong> que verifica autorización humana y límites de seguridad física antes de ejecutar el actuador.
+            </div>
+          </div>
+          <div class="flow-pills">
+            <span class="flow-step">1. Consigna U_t</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step">2. Filtro Gobernanza</span>
+            <span class="flow-arrow">→</span>
+            <span class="flow-step">3. Planta HIL (:8001)</span>
+          </div>
+        </div>
+
+        <div class="widgets-row" id="act-widgets">
+          <div class="summary-card">
+            <div class="title">ESTADO PLANTA HIL (:8001)</div>
+            <div class="val" id="act-plant-status">Comprobando...</div>
+            <div class="sub-hint" id="act-plant-hint">Enlace HTTP local</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">MODO PANELES SOLARES</div>
+            <div class="val" id="act-plant-solar">--</div>
+            <div class="sub-hint">Articulación SARJ / BGA</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">GANANCIA RADIADOR TCS</div>
+            <div class="val" id="act-plant-rad">--</div>
+            <div class="sub-hint">Lazo de amoníaco</div>
+          </div>
+          <div class="summary-card">
+            <div class="title">TELEMETRÍA DE PLANTA</div>
+            <div class="val" id="act-plant-sensors">--</div>
+            <div class="sub-hint">Bus EPS · CMG · Cabina</div>
+          </div>
+          <button type="button" id="btn-refresh-plant" class="refresh-crew-btn">↻ Sincronizar Planta</button>
+        </div>
+
+        <div class="sim-split">
+          <div class="form-box">
+            <div class="form-box-title">
+              <span>1. SELECCIONA ACTUADOR Y PARÁMETROS</span>
+              <span id="act-tier-badge" class="badge aos" style="cursor:default;">LOW_RISK</span>
+            </div>
+
+            <input type="hidden" id="act-command" value="SET_SOLAR_TRACKING" />
+            <div class="cmd-cards-grid" id="act-cmd-cards">
+              <div class="cmd-card selected" data-cmd="SET_SOLAR_TRACKING">
+                <div class="cmd-card-top">
+                  <span class="cmd-card-title">☀ Orientación Solar</span>
+                  <span class="risk-mini low">LOW_RISK</span>
+                </div>
+                <div class="cmd-card-desc">Configura seguimiento solar máximo o mínimo arrastre en eclipse.</div>
+              </div>
+              <div class="cmd-card" data-cmd="SET_RADIATOR_GAIN">
+                <div class="cmd-card-top">
+                  <span class="cmd-card-title">❄ Radiador Térmico</span>
+                  <span class="risk-mini low">LOW_RISK</span>
+                </div>
+                <div class="cmd-card-desc">Regula la ganancia de disipación del lazo de amoníaco TCS.</div>
+              </div>
+              <div class="cmd-card" data-cmd="CMG_DESATURATE">
+                <div class="cmd-card-top">
+                  <span class="cmd-card-title">⚙ Desaturar CMG</span>
+                  <span class="risk-mini mod">MODERATE</span>
+                </div>
+                <div class="cmd-card-desc">Descarga momento angular acumulado en los 4 giróscopos.</div>
+              </div>
+              <div class="cmd-card" data-cmd="ORBIT_REBOOST_DV">
+                <div class="cmd-card-top">
+                  <span class="cmd-card-title">🚀 Impulso Reboost</span>
+                  <span class="risk-mini crit">CRITICAL</span>
+                </div>
+                <div class="cmd-card-desc">Encendido propulsivo Δv en ejes RTN (máx. 5.0 m/s).</div>
+              </div>
+            </div>
+
+            <div id="act-gov-rule" class="gov-rule-box low"></div>
+
+            <div id="act-dynamic-params"></div>
+
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label for="act-approver">Autorizado por (Firma Operador)</label>
+                <input id="act-approver" class="field-input" type="text" placeholder="Ej. Operador-Kike" />
+              </div>
+              <div class="field-group">
+                <label for="act-reason">Justificación Operativa</label>
+                <input id="act-reason" class="field-input" type="text" value="Ajuste nominal desde consola de operaciones" />
+              </div>
+            </div>
+
+            <button type="button" id="btn-dispatch-cmd" class="primary-action-btn">Ejecutar Comando en Planta HIL</button>
+            <div id="act-dispatch-feedback" class="dispatch-feedback"></div>
+          </div>
+
+          <div class="chart-box">
+            <div class="chart-toolbar">
+              <span style="font-size:0.73rem; font-weight:700; color:var(--text);">
+                HISTORIAL DE AUDITORÍA Y GOBERNANZA (<span id="act-audit-count">0</span>)
+              </span>
+              <span style="font-size:0.7rem; color:var(--muted);">Clic en un registro para inspeccionar recibo</span>
+            </div>
+            <div class="audit-list" id="act-audit-list">
+              <div style="color:var(--muted); font-size:0.78rem;">Aún no se han enviado comandos en esta sesión. Selecciona un actuador a la izquierda y pulsa Ejecutar.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA INYECCIÓN SINTÉTICA Y PRUEBA DE ALARMAS -->
+   <div id="tab-INJECT" class="tab-content">
+     <div class="op-banner">
+       <div class="op-banner-text">
+         <div class="op-banner-title">BANCO DE PRUEBAS LOCAL · INYECCIÓN DE TELEMETRÍA SINTÉTICA</div>
+         <div class="op-banner-desc">
+           Entorno académico aislado en memoria: sobrescribe temporalmente el estado del enlace, la fase orbital o cualquier canal PUI para comprobar que saltan las <strong>alertas operativas</strong>, se iluminan las piezas en <strong>3D</strong> y se registra la cronología en la bitácora <strong>UTC</strong> sin alterar el activo real ni tus archivos Parquet.
+         </div>
+       </div>
+       <div class="flow-pills">
+         <span class="flow-step">1. Datos Inventados</span>
+         <span class="flow-arrow">→</span>
+         <span class="flow-step">2. Motor de Alertas</span>
+         <span class="flow-arrow">→</span>
+         <span class="flow-step">3. 3D + Historial UTC</span>
+       </div>
+     </div>
+
+     <div class="widgets-row">
+       <div class="summary-card">
+         <div class="title">ORIGEN DE TELEMETRÍA</div>
+         <div class="val" id="inj-mode-val">Telemetría Real ISSLIVE</div>
+         <div class="sub-hint" id="inj-mode-hint">Sin modificaciones activas</div>
+       </div>
+       <div class="summary-card">
+         <div class="title">CANALES SOBRESCRITOS</div>
+         <div class="val" id="inj-ch-count">0 canales</div>
+         <div class="sub-hint">Capa RAM reversible</div>
+       </div>
+       <div class="summary-card">
+         <div class="title">ALERTAS DISPARADAS</div>
+         <div class="val" id="inj-alerts-count">0 activas</div>
+         <div class="sub-hint">Comprobación en tiempo real</div>
+       </div>
+       <button type="button" id="btn-clear-inject" class="refresh-crew-btn">↺ Restaurar Telemetría Real</button>
+     </div>
+
+     <div class="sim-stack">
+       <div class="form-box">
+         <div class="form-box-title">
+           <span>1. ESCENARIOS RÁPIDOS DE FALLO (1-CLIC)</span>
+           <span style="font-size:0.67rem; font-family:var(--font-mono); color:var(--cyan);">Inyección inmediata</span>
+         </div>
+
+         <div class="preset-row">
+           <button type="button" class="preset-btn" data-inj-preset="tdrs_los">Corte TDRS (NASA_LOS + Deriva 12m)</button>
+           <button type="button" class="preset-btn" data-inj-preset="offline">Caída Stream (TWIN_OFFLINE)</button>
+           <button type="button" class="preset-btn" data-inj-preset="cmg_crit">Saturación CMG Crítica (94%)</button>
+           <button type="button" class="preset-btn" data-inj-preset="eps_low">Eclipse + Subtensión Bus (122 V)</button>
+           <button type="button" class="preset-btn" data-inj-preset="cabin_anom">Sobretemperatura / Baja Presión Cabina</button>
+           <button type="button" class="preset-btn" data-inj-preset="recover_aos">Recuperar Señal AOS (Cerrar Cortes)</button>
+         </div>
+         <div class="param-explain">
+           Pulsa <strong>Corte TDRS</strong> y después <strong>Recuperar Señal AOS</strong> para verificar en la pestaña <em>ALERTAS</em> cómo se calcula automáticamente la duración exacta de la pérdida de señal en el historial UTC.
+         </div>
+
+         <div class="form-box-title" style="margin-top:4px;">
+           <span>2. CONFIGURACIÓN MANUAL DE ENLACE, ECLIPSE Y UMBRALES CRÍTICOS</span>
+         </div>
+
+         <div class="sim-params-grid-3">
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-link-state">Estado de Enlace Tierra-Espacio</label>
+             </div>
+             <select id="inj-link-state" class="field-select">
+               <option value="AUTO">AUTO (Según recepción real ISSLIVE)</option>
+               <option value="AOS">AOS — Señal adquirida en vivo</option>
+               <option value="NASA_LOS">NASA_LOS — Hueco satelital TDRS</option>
+               <option value="TWIN_OFFLINE">TWIN_OFFLINE — Caída de conexión</option>
+             </select>
+             <div class="param-explain">
+               Fuerza transiciones de enlace para probar las alertas <strong>TDRS_LOS</strong> y <strong>LINK_OFFLINE</strong>.
+             </div>
+           </div>
+
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-state-age">Antigüedad Vector Orbital (s)</label>
+               <input id="inj-state-age" class="slider-num" type="number" step="10" min="0" max="1800" value="0" />
+             </div>
+             <input id="range-inj-age" class="range-input" type="range" step="10" min="0" max="1200" value="0" />
+             <div class="param-explain">
+               Valores <strong>&gt; 600 s (10 min)</strong> disparan la alerta <strong>ORBIT_DRIFT_HIGH</strong> por propagación autónoma prolongada.
+             </div>
+           </div>
+
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-eclipse">Condición Solar / Eclipse</label>
+             </div>
+             <select id="inj-eclipse" class="field-select">
+               <option value="AUTO">AUTO (Geometría solar J2000 real)</option>
+               <option value="TRUE">ECLIPSE — Forzar sombra terrestre</option>
+               <option value="FALSE">LUZ SOLAR — Forzar insolación</option>
+             </select>
+             <div class="param-explain">
+               Permite simular el cruce del terminador y registrar entradas/salidas de eclipse en la bitácora.
+             </div>
+           </div>
+         </div>
+
+         <div class="sim-params-grid-3">
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-cmg">Saturación CMG · USLAB000010 (%)</label>
+               <input id="inj-cmg" class="slider-num" type="number" step="1" min="0" max="100" value="25" />
+             </div>
+             <input id="range-inj-cmg" class="range-input" type="range" step="1" min="0" max="100" value="25" />
+             <div class="param-explain">
+               Aviso <strong>WARNING</strong> a partir de <strong>85 %</strong> y <strong>CRITICAL</strong> desde <strong>92 %</strong> (ilumina viga CMG en 3D).
+             </div>
+           </div>
+
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-bus">Tensión Buses EPS (V)</label>
+               <input id="inj-bus" class="slider-num" type="number" step="1" min="100" max="170" value="156" />
+             </div>
+             <input id="range-inj-bus" class="range-input" type="range" step="1" min="100" max="170" value="156" />
+             <div class="param-explain">
+               Aplica tensión a los 8 buses (1A–4B). Por debajo de <strong>135 V</strong> dispara <strong>BUS_VOLTAGE_LOW</strong>.
+             </div>
+           </div>
+
+           <div class="slider-field">
+             <div class="slider-top">
+               <label for="inj-temp">Temp. Cabina · USLAB000059 (°C)</label>
+               <input id="inj-temp" class="slider-num" type="number" step="0.5" min="15" max="35" value="23.5" />
+             </div>
+             <input id="range-inj-temp" class="range-input" type="range" step="0.5" min="15" max="35" value="23.5" />
+             <div class="param-explain">
+               Por encima de <strong>27.0 °C</strong> dispara <strong>CABIN_TEMP_HIGH</strong> (crítica desde 30.0 °C).
+             </div>
+           </div>
+         </div>
+
+         <div class="sim-top-grid">
+           <div class="solver-box" style="border-color: rgba(56, 189, 248, 0.25);">
+             <div class="solver-header" style="color: var(--cyan);">
+               <span>3. INYECTOR DE CANAL PUI ARBITRARIO</span>
+               <span>Cualquier sensor</span>
+             </div>
+             <div class="solver-row">
+               <select id="inj-custom-pui" class="field-select"></select>
+               <input id="inj-custom-val" class="field-input" type="number" step="0.1" value="715.0" />
+               <button type="button" id="btn-add-custom-pui" class="solver-btn">Añadir Canal</button>
+             </div>
+             <div id="inj-custom-list" class="related-chips" style="margin-top:4px;"></div>
+           </div>
+
+           <div class="horizon-action-card">
+             <div class="param-explain">
+               <strong>Aplicar configuración:</strong> Envía al backend los parámetros seleccionados arriba junto con los canales personalizados añadidos.
+             </div>
+             <div class="action-btn-row">
+               <button type="button" id="btn-apply-inject" class="primary-action-btn">Inyectar Datos al Gemelo</button>
+               <button type="button" id="btn-goto-alerts" class="promote-hil-btn">Ver Bitácora UTC →</button>
+             </div>
+           </div>
+         </div>
+       </div>
+
+       <div class="chart-box">
+         <div class="chart-toolbar">
+           <span style="font-size:0.75rem; font-weight:700; color:var(--text);">
+             RESULTADO EN VIVO · ALERTAS ACTIVAS TRAS LA INYECCIÓN
+           </span>
+         </div>
+         <div class="alerts-list" id="inj-live-alerts"></div>
+       </div>
+     </div>
+   </div>
 
     <aside class="inspector-pane" id="inspector-pane">
       <div class="insp-header">
@@ -528,11 +2075,11 @@
         Pincha sobre cualquiera de los canales inferiores, sobre la tripulación a bordo, sobre las métricas superiores o directamente sobre los paneles solares, radiadores o módulos en la vista 3D para ver su explicación física y su evolución temporal en vivo.
       </div>
       <div id="sparkline-container" style="display:none;">
-        <div style="font-size:0.72rem; color:var(--muted); margin-bottom:4px;">EVOLUCIÓN EN VIVO (ÚLTIMOS 3 MINUTOS)</div>
+        <div style="font-size:0.68rem; font-weight:700; letter-spacing:0.5px; color:var(--muted); margin-bottom:5px;">EVOLUCIÓN EN VIVO (ÚLTIMOS 3 MINUTOS)</div>
         <canvas id="sparkline-canvas"></canvas>
       </div>
       <div id="insp-related-wrap" style="display:none;">
-        <div style="font-size:0.72rem; color:var(--muted); margin-bottom:5px;">CANALES ASOCIADOS A ESTA PIEZA:</div>
+        <div style="font-size:0.68rem; font-weight:700; letter-spacing:0.5px; color:var(--muted); margin-bottom:6px;">CANALES ASOCIADOS A ESTA PIEZA:</div>
         <div class="related-chips" id="insp-related"></div>
       </div>
     </aside>
@@ -546,10 +2093,20 @@
     let channelCatalog = {};
     const historyBuffer = {}; // pui -> [{ t, v }] (max 180 puntos)
     let latestData = null;
-    let selectedInspector = { type: 'welcome' }; // { type: 'pui', pui } | { type: 'concept', key } | { type: 'part', part } | { type: 'crew', member } | { type: 'alert', alert }
+    let selectedInspector = { type: 'welcome' };
     let searchQuery = '';
     let followISS = true;
     let lastCrewRenderKey = '';
+
+    // Estado de Historial de Eventos
+    let selectedHistoryCategory = 'ALL';
+    let lastHistoryRenderKey = '';
+
+    // Estado de Simulación What-If, Órbita Fantasma y Time Scrubber
+    let lastWhatIfData = null;
+    let selectedSimMetric = 'alt';
+    let showGhostOrbit = true;
+    let scrubberIndex = null;
 
     const CONCEPT_EXPLANATIONS = {
       signal: {
@@ -589,7 +2146,6 @@
       }
     };
 
-    // Cargar catálogo de explicaciones desde el backend
     fetch('/catalog').then(r => r.json()).then(cat => {
       channelCatalog = cat;
       if (latestData) renderTelemetry(latestData);
@@ -599,6 +2155,11 @@
     function switchTab(tabName) {
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + tabName));
+      if (tabName === 'SIM') {
+        requestAnimationFrame(() => drawWhatIfChart());
+      } else if (tabName === 'ACT') {
+        refreshPlantStatus();
+      }
     }
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
@@ -608,6 +2169,7 @@
     document.getElementById('channel-search').addEventListener('input', (e) => {
       searchQuery = e.target.value.trim().toLowerCase();
       lastCrewRenderKey = '';
+      lastHistoryRenderKey = '';
       if (latestData) renderTelemetry(latestData);
     });
 
@@ -651,7 +2213,18 @@
       updateInspectorUI();
     }
 
-    // Conectar clics en el HUD superior
+    function openAuditInspector(entry) {
+      wrapperEl.classList.remove('inspector-closed');
+      selectedInspector = { type: 'audit', entry };
+      updateInspectorUI();
+    }
+
+    function openEventInspector(ev) {
+      wrapperEl.classList.remove('inspector-closed');
+      selectedInspector = { type: 'event', ev };
+      updateInspectorUI();
+    }
+
     document.querySelectorAll('[data-explain]').forEach(el => {
       el.addEventListener('click', () => openConceptInspector(el.dataset.explain));
     });
@@ -682,7 +2255,7 @@
     }
 
     function updateInspectorUI() {
-      if (!latestData || selectedInspector.type === 'none' || selectedInspector.type === 'welcome') return;
+      if (selectedInspector.type === 'none' || selectedInspector.type === 'welcome') return;
 
       const titleEl = document.getElementById('insp-title');
       const subEl = document.getElementById('insp-sub');
@@ -692,6 +2265,35 @@
       const descEl = document.getElementById('insp-desc');
       const sparkWrap = document.getElementById('sparkline-container');
       const relWrap = document.getElementById('insp-related-wrap');
+
+      if (selectedInspector.type === 'event') {
+        const ev = selectedInspector.ev;
+        titleEl.textContent = ev.title;
+        subEl.textContent = `${ev.category} · ${ev.code}  •  ${ev.timestamp_utc}`;
+        valBox.style.display = 'flex';
+        valEl.textContent = `${ev.time_hms} UTC`;
+        nomEl.textContent = ev.duration_str ? `Duración: ${ev.duration_str}` : `Nivel: ${ev.severity}`;
+        descEl.textContent = ev.detail;
+        sparkWrap.style.display = 'none';
+        relWrap.style.display = 'none';
+        return;
+      }
+
+      if (selectedInspector.type === 'audit') {
+        const e = selectedInspector.entry;
+        titleEl.textContent = `Comando ${e.command}`;
+        subEl.textContent = `${e.risk_tier}  •  ${e.timestamp_utc}`;
+        valBox.style.display = 'flex';
+        valEl.textContent = e.status;
+        nomEl.textContent = `Autorizado: ${e.approved_by}`;
+        const receiptTxt = e.plant_receipt?.effect ? ` | Efecto planta: ${e.plant_receipt.effect}` : '';
+        descEl.textContent = `${e.detail}${receiptTxt} | Parámetros: ${JSON.stringify(e.params)} | Motivo: ${e.reason}`;
+        sparkWrap.style.display = 'none';
+        relWrap.style.display = 'none';
+        return;
+      }
+
+      if (!latestData) return;
 
       if (selectedInspector.type === 'pui') {
         const pui = selectedInspector.pui;
@@ -768,7 +2370,7 @@
         subEl.textContent = `${m.agency}  •  ${m.expedition}`;
         valBox.style.display = 'flex';
         valEl.textContent = m.role;
-        nomEl.textContent = 'Estado: En órbita (ISS)';
+        nomEl.textContent = 'En órbita (ISS)';
         descEl.textContent = `Tripulante asignado a ${m.expedition} representando a ${m.agency}. Los datos del manifiesto proceden de Launch Library 2 (The Space Devs) con caché local persistente cada 6 horas.`;
         sparkWrap.style.display = 'none';
 
@@ -791,7 +2393,7 @@
         subEl.textContent = `Alerta ${a.code}  •  Subsistema ${a.subsystem}`;
         valBox.style.display = 'flex';
         valEl.textContent = a.severity;
-        nomEl.textContent = a.highlight_3d ? `Resaltado 3D: ${a.highlight_3d}` : 'Monitorización activa';
+        nomEl.textContent = a.highlight_3d ? `3D: ${a.highlight_3d}` : 'Monitorización activa';
         descEl.textContent = `${a.message} — Recomendación operativa: ${a.recommendation}`;
         sparkWrap.style.display = 'none';
         relWrap.style.display = 'none';
@@ -801,8 +2403,8 @@
     function drawSparkline(pui, unit) {
       const canvas = document.getElementById('sparkline-canvas');
       const dpr = window.devicePixelRatio || 1;
-      const w = canvas.clientWidth || 350;
-      const h = canvas.clientHeight || 110;
+      const w = canvas.clientWidth || 360;
+      const h = canvas.clientHeight || 120;
       if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
         canvas.width = Math.floor(w * dpr);
         canvas.height = Math.floor(h * dpr);
@@ -814,8 +2416,8 @@
 
       const pts = historyBuffer[pui] || [];
       if (pts.length < 2) {
-        ctx.fillStyle = '#9ca3af';
-        ctx.font = '12px sans-serif';
+        ctx.fillStyle = '#8b9bb4';
+        ctx.font = '12px Inter, sans-serif';
         ctx.fillText('Acumulando muestras en vivo...', 14, h / 2);
         ctx.restore();
         return;
@@ -829,36 +2431,95 @@
         maxV += 1;
       }
 
-      const pad = 16;
+      const padL = 12, padR = 14, padT = 18, padB = 18;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      ctx.strokeStyle = 'rgba(29, 43, 69, 0.8)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(padL, padT + plotH / 2);
+      ctx.lineTo(w - padR, padT + plotH / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const coords = pts.map((pt, idx) => ({
+        x: padL + (idx / (pts.length - 1)) * plotW,
+        y: padT + plotH - ((pt.v - minV) / (maxV - minV)) * plotH,
+      }));
+
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+      grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(coords[0].x, padT + plotH);
+      coords.forEach(c => ctx.lineTo(c.x, c.y));
+      ctx.lineTo(coords[coords.length - 1].x, padT + plotH);
+      ctx.closePath();
+      ctx.fill();
+
       ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      pts.forEach((pt, idx) => {
-        const x = pad + (idx / (pts.length - 1)) * (w - pad * 2);
-        const y = h - pad - ((pt.v - minV) / (maxV - minV)) * (h - pad * 2);
-        if (idx === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+      coords.forEach((c, idx) => {
+        if (idx === 0) ctx.moveTo(c.x, c.y);
+        else ctx.lineTo(c.x, c.y);
       });
       ctx.stroke();
 
-      ctx.fillStyle = '#9ca3af';
-      ctx.font = '10px monospace';
-      ctx.fillText(`Max: ${maxV.toFixed(3)} ${unit}`, 8, 12);
-      ctx.fillText(`Min: ${minV.toFixed(3)} ${unit}`, 8, h - 4);
+      const last = coords[coords.length - 1];
+      ctx.fillStyle = '#e0f2fe';
+      ctx.beginPath();
+      ctx.arc(last.x, last.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#8b9bb4';
+      ctx.font = '10px JetBrains Mono, monospace';
+      ctx.fillText(`MAX ${maxV.toFixed(3)} ${unit}`, 10, 12);
+      ctx.fillText(`MIN ${minV.toFixed(3)} ${unit}`, 10, h - 5);
       ctx.restore();
     }
 
-    // --- 3. MAPA 2D Y VISTA ORBITAL ESPACIAL ---
+    function buildMiniSparkSVG(pui, isStale) {
+      const pts = historyBuffer[pui];
+      if (!pts || pts.length < 2) return '';
+      const vals = pts.map(p => p.v);
+      const minV = Math.min(...vals);
+      const maxV = Math.max(...vals);
+      const span = maxV - minV;
+      const w = 66, h = 16, pad = 2;
+      const stepX = (w - pad * 2) / (pts.length - 1);
+      const d = pts.map((pt, i) => {
+        const x = (pad + i * stepX).toFixed(1);
+        const norm = span < 1e-6 ? 0.5 : (pt.v - minV) / span;
+        const y = (h - pad - norm * (h - pad * 2)).toFixed(1);
+        return `${i === 0 ? 'M' : 'L'}${x},${y}`;
+      }).join(' ');
+      const strokeColor = isStale ? '#64748b' : '#38bdf8';
+      return `<svg class="mini-spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    }
+
+    // --- 3. MAPA 2D, ÓRBITA FANTASMA Y VISTA ORBITAL ESPACIAL ---
     let leftMode = 'earth';
     const mapDiv = document.getElementById('map2d');
     const spaceCanvas = document.getElementById('space2d-canvas');
     const leftLabel = document.getElementById('left-pane-label');
     const followBtn = document.getElementById('btn-follow-iss');
+    const ghostBtn = document.getElementById('btn-toggle-ghost');
 
     followBtn.addEventListener('click', () => {
       followISS = !followISS;
       followBtn.textContent = `Seguir ISS: ${followISS ? 'ON' : 'OFF'}`;
       followBtn.classList.toggle('active', followISS);
+    });
+
+    ghostBtn.addEventListener('click', () => {
+      showGhostOrbit = !showGhostOrbit;
+      ghostBtn.textContent = `Órbita What-If: ${showGhostOrbit ? 'ON' : 'OFF'}`;
+      ghostBtn.classList.toggle('ghost-active', showGhostOrbit);
+      renderGhostOrbitOnMap();
+      if (leftMode === 'space' && latestData) drawSpaceOrbit2D(latestData);
     });
 
     document.querySelectorAll('[data-mode]').forEach(btn => {
@@ -904,8 +2565,18 @@
       iconAnchor: [7, 7]
     });
 
+    const ghostIcon = L.divIcon({
+      className: '',
+      html: '<div style="width:13px;height:13px;background:#10b981;border:2px dashed #ecfdf5;border-radius:50%;box-shadow:0 0 12px #10b981;cursor:pointer;"></div>',
+      iconSize: [13, 13],
+      iconAnchor: [6.5, 6.5]
+    });
+
     const issMarker = L.marker([0, 0], { icon: issIcon }).addTo(map);
     issMarker.bindPopup('<b>Estación Espacial Internacional (ISS)</b><br>Altitud nominal: ~410 km<br>Velocidad: ~7.66 km/s');
+
+    const ghostMarker = L.marker([0, 0], { icon: ghostIcon });
+    ghostMarker.bindPopup('<b>Proyección What-If (Escenario)</b>');
 
     const footprintCircle = L.circle([0, 0], {
       radius: 2200000,
@@ -917,12 +2588,59 @@
 
     const pastGroup = L.layerGroup().addTo(map);
     const futureGroup = L.layerGroup().addTo(map);
+    const ghostOrbitGroup = L.layerGroup().addTo(map);
+
     const terminatorLayer = L.polygon([], {
       color: 'transparent',
       fillColor: '#020617',
       fillOpacity: 0.45,
       interactive: false
     }).addTo(map);
+
+    function updateGhostMarkerPosition(pt) {
+      if (!pt || pt.scenario_lat == null || pt.scenario_lon == null) return;
+      ghostMarker.setLatLng([pt.scenario_lat, pt.scenario_lon]);
+      ghostMarker.setPopupContent(
+        `<b>Escenario What-If (t +${pt.t_min} min)</b><br>` +
+        `Altitud: ${pt.scenario_alt_km.toFixed(2)} km (Δ ${pt.delta_alt_km >= 0 ? '+' : ''}${pt.delta_alt_km.toFixed(2)} km)<br>` +
+        `Separación: ${pt.separation_km.toFixed(2)} km`
+      );
+    }
+
+    function renderGhostOrbitOnMap() {
+      ghostOrbitGroup.clearLayers();
+      if (!lastWhatIfData || !Array.isArray(lastWhatIfData.trajectory) || lastWhatIfData.trajectory.length === 0) {
+        document.getElementById('ghost-group').style.display = 'none';
+        return;
+      }
+      document.getElementById('ghost-group').style.display = 'flex';
+      if (!showGhostOrbit) return;
+
+      const traj = lastWhatIfData.trajectory;
+      const segs = [[]];
+      traj.forEach((pt, idx) => {
+        if (pt.scenario_lat == null || pt.scenario_lon == null) return;
+        if (idx > 0 && Math.abs(pt.scenario_lon - traj[idx - 1].scenario_lon) > 180) {
+          segs.push([]);
+        }
+        segs[segs.length - 1].push([pt.scenario_lat, pt.scenario_lon]);
+      });
+
+      segs.forEach(seg => {
+        if (seg.length > 1) {
+          L.polyline(seg, {
+            color: '#10b981',
+            weight: 2.3,
+            dashArray: '5, 5',
+            opacity: 0.92,
+          }).addTo(ghostOrbitGroup);
+        }
+      });
+
+      const activePt = scrubberIndex !== null && traj[scrubberIndex] ? traj[scrubberIndex] : traj[traj.length - 1];
+      updateGhostMarkerPosition(activePt);
+      ghostMarker.addTo(ghostOrbitGroup);
+    }
 
     function updateTerminator(dateObj) {
       const jd = dateObj.getTime() / 86400000 + 2440587.5;
@@ -1089,6 +2807,39 @@
         });
         ctx.stroke();
         ctx.restore();
+      }
+
+      // Órbita fantasma What-If en plano espacial J2000
+      if (showGhostOrbit && lastWhatIfData && Array.isArray(lastWhatIfData.trajectory) && lastWhatIfData.trajectory.length > 1) {
+        const wTraj = lastWhatIfData.trajectory;
+        ctx.save();
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        wTraj.forEach((pt, idx) => {
+          if (!pt.scenario_r_j2000_km) return;
+          const [px, py] = project(pt.scenario_r_j2000_km);
+          if (idx === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        });
+        ctx.stroke();
+        ctx.restore();
+
+        const targetPt = scrubberIndex !== null && wTraj[scrubberIndex] ? wTraj[scrubberIndex] : wTraj[wTraj.length - 1];
+        if (targetPt && targetPt.scenario_r_j2000_km) {
+          const [gx, gy] = project(targetPt.scenario_r_j2000_km);
+          ctx.fillStyle = '#10b981';
+          ctx.strokeStyle = '#ecfdf5';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(gx, gy, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 10px JetBrains Mono, monospace';
+          ctx.fillText(`WHAT-IF (+${targetPt.t_min}m)`, gx + 9, gy + 12);
+        }
       }
 
       if (o.past_trail_j2000 && o.past_trail_j2000.length > 1) {
@@ -1275,9 +3026,8 @@
       COMMS_ANTENNA: [commsAntenna],
       CMG_CORE: [mainTruss],
     };
-    const activeHighlights3D = new Map(); // Mesh -> hexColor
+    const activeHighlights3D = new Map();
 
-    // Raycaster para hover y clic en 3D
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const tooltip3d = document.getElementById('tooltip-3d');
@@ -1325,7 +3075,6 @@
       }
     });
 
-    // Botones de cámara rápida en 3D
     document.querySelectorAll('[data-cam]').forEach(btn => {
       btn.addEventListener('click', () => {
         const mode = btn.dataset.cam;
@@ -1348,6 +3097,9 @@
       camera.updateProjectionMatrix();
       renderer.setSize(container3d.clientWidth, container3d.clientHeight);
       if (leftMode === 'space' && latestData) drawSpaceOrbit2D(latestData);
+      if (lastWhatIfData && document.getElementById('tab-SIM').classList.contains('active')) {
+        drawWhatIfChart();
+      }
     });
 
     function animate3D() {
@@ -1365,6 +3117,15 @@
     animate3D();
 
     // --- 5. RENDERIZADO DE TRIPULACIÓN (CREW) ---
+    function getInitials(name) {
+      return (name || 'IS')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(w => w[0].toUpperCase())
+        .join('');
+    }
+
     function renderCrewSection(crewState) {
       const count = crewState && typeof crewState.count === 'number' ? crewState.count : '--';
       document.getElementById('hud-crew').textContent = count === '--' ? '-- pers.' : `${count} pers.`;
@@ -1396,7 +3157,7 @@
 
       const refreshBtn = document.createElement('button');
       refreshBtn.className = 'refresh-crew-btn';
-      refreshBtn.textContent = 'Actualizar API';
+      refreshBtn.textContent = '↻ Actualizar API';
       refreshBtn.addEventListener('click', () => forceRefreshCrew(refreshBtn));
       widgetsEl.appendChild(refreshBtn);
 
@@ -1420,6 +3181,22 @@
         const card = document.createElement('div');
         const isSel = selectedInspector.type === 'crew' && selectedInspector.member?.id === member.id;
         card.className = 'crew-card' + (isSel ? ' selected' : '');
+
+        const agencyLower = (member.agency || '').toLowerCase();
+        const agencyClass = agencyLower.includes('roscosmos')
+          ? 'roscosmos'
+          : agencyLower.includes('esa')
+            ? 'esa'
+            : agencyLower.includes('jaxa')
+              ? 'jaxa'
+              : '';
+
+        const avatarEl = document.createElement('div');
+        avatarEl.className = `crew-avatar ${agencyClass}`;
+        avatarEl.textContent = getInitials(member.name);
+
+        const bodyEl = document.createElement('div');
+        bodyEl.className = 'crew-body';
 
         const top = document.createElement('div');
         top.className = 'crew-top';
@@ -1446,30 +3223,1124 @@
         expEl.className = 'crew-exp';
         expEl.textContent = member.expedition;
 
-        card.append(top, roleEl, expEl);
+        bodyEl.append(top, roleEl, expEl);
+        card.append(avatarEl, bodyEl);
         card.addEventListener('click', () => openCrewInspector(member));
         gridEl.appendChild(card);
       });
     }
 
-    // --- 6. ALERTAS OPERATIVAS Y RECEPCIÓN WEBSOCKET ---
+    // --- 6. SIMULACIÓN CONTRAFACTUAL (WHAT-IF) Y MODO INVERSO ---
+    function bindSliderPair(numId, rangeId) {
+      const numEl = document.getElementById(numId);
+      const rangeEl = document.getElementById(rangeId);
+      if (!numEl || !rangeEl) return;
+      rangeEl.addEventListener('input', () => {
+        numEl.value = Number(rangeEl.value).toFixed(1);
+      });
+      numEl.addEventListener('input', () => {
+        const v = Number(numEl.value);
+        if (!Number.isNaN(v)) {
+          rangeEl.value = Math.max(Number(rangeEl.min), Math.min(Number(rangeEl.max), v));
+        }
+      });
+    }
+
+    function setSliderPairValue(numId, rangeId, val) {
+      const numEl = document.getElementById(numId);
+      const rangeEl = document.getElementById(rangeId);
+      if (numEl) numEl.value = Number(val).toFixed(2).replace(/\.00$/, '.0');
+      if (rangeEl) {
+        rangeEl.value = Math.max(Number(rangeEl.min), Math.min(Number(rangeEl.max), Number(val)));
+      }
+    }
+
+    bindSliderPair('sim-dvr', 'range-dvr');
+    bindSliderPair('sim-dvt', 'range-dvt');
+    bindSliderPair('sim-dvn', 'range-dvn');
+    bindSliderPair('sim-cmg-mult', 'range-cmg-mult');
+    bindSliderPair('sim-heat-off', 'range-heat-off');
+
+    document.getElementById('solver-objective').addEventListener('change', (e) => {
+      const obj = e.target.value;
+      const valInput = document.getElementById('solver-target-val');
+      if (obj === 'DELTA_SMA') {
+        valInput.step = '0.2';
+        valInput.value = '2.5';
+      } else if (obj === 'TARGET_MEAN_ALT') {
+        valInput.step = '0.5';
+        const curAlt = latestData?.orbit_2d?.altitude_km || 415.0;
+        valInput.value = (curAlt + 3.0).toFixed(1);
+      } else if (obj === 'TARGET_PERIGEE') {
+        valInput.step = '0.5';
+        const curAlt = latestData?.orbit_2d?.altitude_km || 412.0;
+        valInput.value = (curAlt - 1.0).toFixed(1);
+      } else if (obj === 'DELTA_INCLINATION') {
+        valInput.step = '0.01';
+        valInput.value = '0.02';
+      }
+    });
+
+    document.getElementById('btn-solve-target').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-solve-target');
+      const noteEl = document.getElementById('solver-note');
+      btn.disabled = true;
+      noteEl.style.display = 'block';
+      noteEl.style.color = '#a7f3d0';
+      noteEl.textContent = 'Resolviendo ecuación Vis-Viva + refinamiento numérico...';
+
+      try {
+        const payload = {
+          objective_type: document.getElementById('solver-objective').value,
+          target_value: Number(document.getElementById('solver-target-val').value) || 0.0,
+        };
+        const res = await fetch('/simulate/target-solver', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+        const dv = data.solved_dv_rtn_mps;
+        setSliderPairValue('sim-dvr', 'range-dvr', dv.dv_r_mps);
+        setSliderPairValue('sim-dvt', 'range-dvt', dv.dv_t_mps);
+        setSliderPairValue('sim-dvn', 'range-dvn', dv.dv_n_mps);
+
+        noteEl.textContent = `Solución: Δv = (${dv.dv_r_mps.toFixed(2)}, ${dv.dv_t_mps.toFixed(2)}, ${dv.dv_n_mps.toFixed(2)}) m/s · Propelente: ${data.propellant_used_kg} kg.`;
+        await runWhatIf();
+      } catch (err) {
+        noteEl.style.color = '#fca5a5';
+        noteEl.textContent = `Error solver: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    document.getElementById('btn-promote-hil').addEventListener('click', () => {
+      const dvr = Number(document.getElementById('sim-dvr').value) || 0.0;
+      const dvt = Number(document.getElementById('sim-dvt').value) || 0.0;
+      const dvn = Number(document.getElementById('sim-dvn').value) || 0.0;
+      const dvMag = Math.hypot(dvr, dvt, dvn);
+
+      switchTab('ACT');
+      selectActuationCommand('ORBIT_REBOOST_DV');
+
+      document.getElementById('param-dv-r').value = dvr.toFixed(3);
+      document.getElementById('param-dv-t').value = dvt.toFixed(3);
+      document.getElementById('param-dv-n').value = dvn.toFixed(3);
+
+      const summarySuffix = lastWhatIfData
+        ? ` (Δa=${lastWhatIfData.orbital_comparison.delta_sma_km >= 0 ? '+' : ''}${lastWhatIfData.orbital_comparison.delta_sma_km} km, Δm=${lastWhatIfData.propulsion_budget.propellant_used_kg} kg)`
+        : '';
+      const limitWarn = dvMag > 5.0 ? ' [AVISO: |Δv| > 5.0 m/s será bloqueado por gobernanza]' : '';
+      document.getElementById('act-reason').value = `Maniobra promovida desde What-If${summarySuffix}${limitWarn}`;
+    });
+
+    function clearWhatIfVisuals() {
+      lastWhatIfData = null;
+      scrubberIndex = null;
+
+      document.getElementById('solver-note').style.display = 'none';
+      document.getElementById('sim-horizon').value = '90';
+      document.getElementById('sim-step').value = '30';
+      setSliderPairValue('sim-dvr', 'range-dvr', 0.0);
+      setSliderPairValue('sim-dvt', 'range-dvt', 0.0);
+      setSliderPairValue('sim-dvn', 'range-dvn', 0.0);
+      setSliderPairValue('sim-cmg-mult', 'range-cmg-mult', 1.0);
+      setSliderPairValue('sim-heat-off', 'range-heat-off', 0.0);
+
+      document.getElementById('sim-source-tag').textContent = 'Listo';
+      document.getElementById('sim-kpi-prop').textContent = '-- kg';
+      document.getElementById('sim-kpi-sma').textContent = '-- / --';
+      document.getElementById('sim-kpi-sep').textContent = '-- km';
+      const cmgEl = document.getElementById('sim-kpi-cmg');
+      cmgEl.textContent = '-- %';
+      cmgEl.style.color = 'var(--text)';
+      const tempEl = document.getElementById('sim-kpi-temp');
+      tempEl.textContent = '-- °C';
+      tempEl.style.color = 'var(--text)';
+
+      const diagEl = document.getElementById('sim-summary-line');
+      diagEl.className = 'diagnosis-box';
+      diagEl.innerHTML = '<strong>Escenario limpio:</strong> Órbita fantasma eliminada del mapa. Ajusta parámetros o elige una plantilla para volver a simular.';
+
+      renderGhostOrbitOnMap();
+      if (typeof leftMode !== 'undefined' && leftMode === 'space' && latestData) {
+        drawSpaceOrbit2D(latestData);
+      }
+      drawWhatIfChart();
+    }
+
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = btn.dataset.preset;
+        if (p === 'reset') {
+          clearWhatIfVisuals();
+          return;
+        }
+
+        document.getElementById('solver-note').style.display = 'none';
+        document.getElementById('sim-horizon').value = '90';
+        document.getElementById('sim-step').value = '30';
+        setSliderPairValue('sim-dvr', 'range-dvr', 0.0);
+        setSliderPairValue('sim-dvt', 'range-dvt', 0.0);
+        setSliderPairValue('sim-dvn', 'range-dvn', 0.0);
+        setSliderPairValue('sim-cmg-mult', 'range-cmg-mult', 1.0);
+        setSliderPairValue('sim-heat-off', 'range-heat-off', 0.0);
+
+        if (p === 'reboost') {
+          setSliderPairValue('sim-dvt', 'range-dvt', 2.0);
+        } else if (p === 'plane') {
+          setSliderPairValue('sim-dvn', 'range-dvn', 3.0);
+        } else if (p === 'cmg') {
+          document.getElementById('sim-horizon').value = '180';
+          setSliderPairValue('sim-cmg-mult', 'range-cmg-mult', 4.0);
+        } else if (p === 'thermal') {
+          document.getElementById('sim-horizon').value = '120';
+          setSliderPairValue('sim-heat-off', 'range-heat-off', 4.0);
+        }
+        runWhatIf();
+      });
+    });
+
+    document.querySelectorAll('[data-sim-metric]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-sim-metric]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedSimMetric = btn.dataset.simMetric;
+        drawWhatIfChart();
+      });
+    });
+
+    async function runWhatIf() {
+      const btn = document.getElementById('btn-run-sim');
+      btn.disabled = true;
+      document.getElementById('sim-source-tag').textContent = 'Propagando...';
+      try {
+        const payload = {
+          horizon_min: Number(document.getElementById('sim-horizon').value) || 90,
+          step_s: Number(document.getElementById('sim-step').value) || 30,
+          dv_r_mps: Number(document.getElementById('sim-dvr').value) || 0.0,
+          dv_t_mps: Number(document.getElementById('sim-dvt').value) || 0.0,
+          dv_n_mps: Number(document.getElementById('sim-dvn').value) || 0.0,
+          cmg_torque_multiplier: Number(document.getElementById('sim-cmg-mult').value),
+          cabin_heat_offset_c: Number(document.getElementById('sim-heat-off').value) || 0.0,
+        };
+        const res = await fetch('/simulate/what-if', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        lastWhatIfData = await res.json();
+        scrubberIndex = null;
+        renderWhatIfResults(lastWhatIfData);
+      } catch (err) {
+        document.getElementById('sim-source-tag').textContent = `Error: ${err.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    document.getElementById('btn-run-sim').addEventListener('click', runWhatIf);
+
+    function renderWhatIfResults(data) {
+      const oc = data.orbital_comparison;
+      const pb = data.propulsion_budget || {};
+      const sr = data.subsystem_risk_projection;
+      const traj = data.trajectory || [];
+      const lastPt = traj[traj.length - 1] || {};
+
+      const fmtSign = (n) => `${n >= 0 ? '+' : ''}${Number(n).toFixed(2)}`;
+      document.getElementById('sim-source-tag').textContent =
+        data.state_source === 'live_isslive' ? 'Base: Vector Vivo ISSLIVE' : 'Base: Órbita LEO Nominal';
+
+      document.getElementById('sim-kpi-prop').textContent =
+        `${Number(pb.propellant_used_kg || 0).toFixed(1)} kg (${Number(pb.dv_magnitude_mps || 0).toFixed(2)} m/s)`;
+      document.getElementById('sim-kpi-sma').textContent =
+        `${fmtSign(oc.delta_sma_km)} / ${fmtSign(oc.delta_perigee_km)} km`;
+      document.getElementById('sim-kpi-sep').textContent =
+        `${Number(lastPt.separation_km || 0).toFixed(2)} km`;
+
+      const cmgWarn = sr.time_to_cmg_80pct_min !== null ? ` (80% @ ${sr.time_to_cmg_80pct_min}m)` : '';
+      const cmgEl = document.getElementById('sim-kpi-cmg');
+      cmgEl.textContent = `${sr.final_cmg_saturation_pct} %${cmgWarn}`;
+      cmgEl.style.color = sr.time_to_cmg_80pct_min !== null ? 'var(--amber)' : 'var(--text)';
+
+      const tempWarn = sr.time_to_temp_27c_min !== null ? ` (27°C @ ${sr.time_to_temp_27c_min}m)` : '';
+      const tempEl = document.getElementById('sim-kpi-temp');
+      tempEl.textContent = `${sr.final_cabin_temp_c} °C${tempWarn}`;
+      tempEl.style.color = sr.time_to_temp_27c_min !== null ? 'var(--red)' : 'var(--text)';
+
+      const diagEl = document.getElementById('sim-summary-line');
+      const alertsFound = [];
+      if (sr.time_to_cmg_80pct_min !== null) {
+        alertsFound.push(`saturación CMG supera el 80 % en t+${sr.time_to_cmg_80pct_min} min (requerirá desaturación)`);
+      }
+      if (sr.time_to_temp_27c_min !== null) {
+        alertsFound.push(`temperatura de cabina supera 27 °C en t+${sr.time_to_temp_27c_min} min`);
+      }
+      if ((pb.dv_magnitude_mps || 0) > 5.0) {
+        alertsFound.push(`el impulso total (${pb.dv_magnitude_mps.toFixed(2)} m/s) supera el límite de seguridad HIL de 5.0 m/s`);
+      }
+
+      diagEl.className = 'diagnosis-box' + (alertsFound.length > 0 ? ' warn' : '');
+      const statusPrefix = alertsFound.length > 0
+        ? `<strong>Aviso de viabilidad:</strong> ${alertsFound.join('; ')}. `
+        : `<strong>Escenario dentro de márgenes nominales:</strong> `;
+
+      diagEl.innerHTML =
+        `${statusPrefix}` +
+        `Perigeo: <strong>${oc.baseline.perigee_alt_km} → ${oc.scenario.perigee_alt_km} km</strong> | ` +
+        `Apogeo: <strong>${oc.baseline.apogee_alt_km} → ${oc.scenario.apogee_alt_km} km</strong> | ` +
+        `ΔInclinación: <strong>${oc.delta_inclination_deg >= 0 ? '+' : ''}${oc.delta_inclination_deg}°</strong> | ` +
+        `Separación final: <strong>${Number(lastPt.separation_km || 0).toFixed(2)} km</strong>.`;
+
+      renderGhostOrbitOnMap();
+      if (leftMode === 'space' && latestData) drawSpaceOrbit2D(latestData);
+      drawWhatIfChart();
+    }
+    function drawWhatIfChart() {
+      const canvas = document.getElementById('whatif-canvas');
+      if (!canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(320, Math.floor(rect.width || canvas.clientWidth || 720));
+      const height = Math.max(170, Math.floor(rect.height || canvas.clientHeight || 235));
+
+      if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+
+      const traj = lastWhatIfData && Array.isArray(lastWhatIfData.trajectory)
+        ? lastWhatIfData.trajectory
+        : [];
+
+      if (traj.length < 2) {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '12px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Pulsa "Simular Escenario" para proyectar la evolución comparada', width / 2, height / 2);
+        return;
+      }
+
+      const metric = selectedSimMetric || 'alt';
+      const metaMap = {
+        alt: { unit: 'km', decimals: 2, hasBase: true },
+        sep: { unit: 'km', decimals: 2, hasBase: false },
+        cmg: { unit: '%', decimals: 1, hasBase: true },
+        temp: { unit: '°C', decimals: 2, hasBase: true },
+      };
+      const meta = metaMap[metric] || metaMap.alt;
+
+      const points = traj.map((pt, idx) => {
+        const tMin = Number(pt.t_min ?? pt.time_min ?? pt.minutes ?? idx);
+        const isEcl = Boolean(pt.scenario_in_eclipse ?? pt.in_eclipse ?? pt.base_in_eclipse ?? false);
+        let baseVal = null;
+        let scenVal = 0;
+
+        if (metric === 'alt') {
+          baseVal = Number(pt.base_alt_km ?? pt.baseline_alt_km ?? pt.baseline?.altitude_km ?? 0);
+          scenVal = Number(pt.scenario_alt_km ?? pt.scen_alt_km ?? pt.simulated_alt_km ?? pt.scenario?.altitude_km ?? baseVal);
+        } else if (metric === 'sep') {
+          baseVal = 0;
+          scenVal = Number(pt.separation_km ?? pt.sep_km ?? 0);
+        } else if (metric === 'cmg') {
+          baseVal = Number(pt.base_cmg_pct ?? pt.baseline_cmg_pct ?? pt.baseline?.cmg_pct ?? 0);
+          scenVal = Number(pt.scenario_cmg_pct ?? pt.scen_cmg_pct ?? pt.cmg_saturation_pct ?? baseVal);
+        } else if (metric === 'temp') {
+          baseVal = Number(pt.base_temp_c ?? pt.baseline_temp_c ?? pt.baseline?.cabin_temp_c ?? 0);
+          scenVal = Number(pt.scenario_temp_c ?? pt.scen_temp_c ?? pt.cabin_temp_c ?? baseVal);
+        }
+
+        return { tMin, isEcl, baseVal, scenVal };
+      });
+
+      const allVals = [];
+      points.forEach(p => {
+        if (meta.hasBase && p.baseVal !== null && Number.isFinite(p.baseVal)) allVals.push(p.baseVal);
+        if (Number.isFinite(p.scenVal)) allVals.push(p.scenVal);
+      });
+
+      let minV = Math.min(...allVals);
+      let maxV = Math.max(...allVals);
+      if (Math.abs(maxV - minV) < 1e-6) {
+        minV -= 1;
+        maxV += 1;
+      } else {
+        const padV = (maxV - minV) * 0.12;
+        minV -= padV;
+        maxV += padV;
+      }
+
+      const padL = 56;
+      const padR = 18;
+      const padT = 16;
+      const padB = 26;
+      const plotW = Math.max(10, width - padL - padR);
+      const plotH = Math.max(10, height - padT - padB);
+
+      const xAt = (i) => padL + (i / (points.length - 1)) * plotW;
+      const yAt = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+
+      // 1. Franjas oscuras de eclipse orbital
+      const stepW = plotW / (points.length - 1);
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+      points.forEach((p, i) => {
+        if (p.isEcl) {
+          const x0 = Math.max(padL, xAt(i) - stepW * 0.5);
+          const x1 = Math.min(padL + plotW, xAt(i) + stepW * 0.5);
+          ctx.fillRect(x0, padT, Math.max(1, x1 - x0), plotH);
+        }
+      });
+
+      // 2. Rejilla horizontal y etiquetas eje Y
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px monospace';
+      ctx.fillStyle = '#94a3b8';
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+
+      const yTicks = 4;
+      for (let g = 0; g <= yTicks; g++) {
+        const frac = g / yTicks;
+        const val = minV + frac * (maxV - minV);
+        const y = padT + plotH - frac * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, y);
+        ctx.lineTo(padL + plotW, y);
+        ctx.stroke();
+        ctx.fillText(val.toFixed(meta.decimals), padL - 6, y);
+      }
+
+      // 3. Etiquetas eje X (tiempo t+min)
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      const xTicks = Math.min(6, points.length - 1);
+      for (let g = 0; g <= xTicks; g++) {
+        const idx = Math.round((g / xTicks) * (points.length - 1));
+        const x = xAt(idx);
+        ctx.fillText(`+${Math.round(points[idx].tMin)}m`, x, padT + plotH + 7);
+      }
+
+      // 4. Línea discontinua: Órbita Base
+      if (meta.hasBase) {
+        ctx.save();
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.75;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        points.forEach((p, i) => {
+          const x = xAt(i);
+          const y = yAt(p.baseVal);
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // 5. Línea continua: Escenario Simulado
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2.3;
+      ctx.beginPath();
+      points.forEach((p, i) => {
+        const x = xAt(i);
+        const y = yAt(p.scenVal);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // 6. Cursor interactivo (Time Scrubber)
+      if (scrubberIndex !== null && points[scrubberIndex]) {
+        const sp = points[scrubberIndex];
+        const sx = xAt(scrubberIndex);
+        const sy = yAt(sp.scenVal);
+
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(sx, padT);
+        ctx.lineTo(sx, padT + plotH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#10b981';
+        ctx.beginPath();
+        ctx.arc(sx, sy, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        const baseTxt = meta.hasBase ? ` | Base: ${sp.baseVal.toFixed(meta.decimals)}` : '';
+        const label = `t+${Math.round(sp.tMin)}m · Sim: ${sp.scenVal.toFixed(meta.decimals)} ${meta.unit}${baseTxt}`;
+        ctx.font = 'bold 11px monospace';
+        const boxW = ctx.measureText(label).width + 14;
+        const boxX = Math.min(width - boxW - 6, Math.max(padL, sx - boxW / 2));
+
+        ctx.fillStyle = 'rgba(9, 15, 29, 0.92)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.fillRect(boxX, padT + 2, boxW, 20);
+        ctx.strokeRect(boxX, padT + 2, boxW, 20);
+
+        ctx.fillStyle = '#e2e8f0';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, boxX + 7, padT + 12);
+      }
+
+      // Sincronización con el mapa 2D al mover el ratón por la gráfica
+      canvas.onmousemove = (e) => {
+        if (!lastWhatIfData || !Array.isArray(lastWhatIfData.trajectory) || lastWhatIfData.trajectory.length < 2) return;
+        const r = canvas.getBoundingClientRect();
+        const relX = Math.max(0, Math.min(plotW, e.clientX - r.left - padL));
+        const idx = Math.round((relX / plotW) * (lastWhatIfData.trajectory.length - 1));
+        if (scrubberIndex !== idx) {
+          scrubberIndex = idx;
+          drawWhatIfChart();
+          if (typeof renderGhostOrbitOnMap === 'function') renderGhostOrbitOnMap();
+          if (typeof leftMode !== 'undefined' && leftMode === 'space' && latestData) drawSpaceOrbit2D(latestData);
+        }
+      };
+      canvas.onmouseleave = () => {
+        if (scrubberIndex !== null) {
+          scrubberIndex = null;
+          drawWhatIfChart();
+          if (typeof renderGhostOrbitOnMap === 'function') renderGhostOrbitOnMap();
+          if (typeof leftMode !== 'undefined' && leftMode === 'space' && latestData) drawSpaceOrbit2D(latestData);
+        }
+      };
+    }
+    // --- 7. ACTUACIÓN BIDIRECCIONAL Y GOBERNANZA HIL/SIL ---
+    const COMMAND_META = {
+      SET_SOLAR_TRACKING: {
+        tier: 'LOW_RISK',
+        ruleClass: 'low',
+        ruleText: 'Gobernanza LOW_RISK: Ejecución inmediata permitida. Ajusta la orientación de las alas solares sin comprometer la trayectoria orbital.',
+      },
+      SET_RADIATOR_GAIN: {
+        tier: 'LOW_RISK',
+        ruleClass: 'low',
+        ruleText: 'Gobernanza LOW_RISK: Ejecución inmediata permitida. Modifica el caudal de intercambio térmico dentro del rango seguro (0.50x – 2.00x).',
+      },
+      CMG_DESATURATE: {
+        tier: 'MODERATE_RISK',
+        ruleClass: '',
+        ruleText: 'Gobernanza MODERATE_RISK: Requiere firma obligatoria en "Autorizado por" porque descarga momento angular y perturba ligeramente la actitud.',
+      },
+      ORBIT_REBOOST_DV: {
+        tier: 'CRITICAL_RISK',
+        ruleClass: 'crit',
+        ruleText: 'Gobernanza CRITICAL_RISK: Requiere firma obligatoria de operador y bloquea automáticamente cualquier encendido cuya magnitud total |Δv| supere 5.0 m/s.',
+      },
+    };
+
+    function selectActuationCommand(cmd) {
+      document.getElementById('act-command').value = cmd;
+      document.querySelectorAll('#act-cmd-cards .cmd-card').forEach(card => {
+        card.classList.toggle('selected', card.dataset.cmd === cmd);
+      });
+      renderActuationParamsForm();
+    }
+
+    document.querySelectorAll('#act-cmd-cards .cmd-card').forEach(card => {
+      card.addEventListener('click', () => selectActuationCommand(card.dataset.cmd));
+    });
+
+    function renderActuationParamsForm() {
+      const cmd = document.getElementById('act-command').value;
+      const meta = COMMAND_META[cmd] || COMMAND_META.SET_SOLAR_TRACKING;
+
+      const tierBadge = document.getElementById('act-tier-badge');
+      tierBadge.textContent = meta.tier;
+      tierBadge.className = 'badge ' + (meta.tier === 'CRITICAL_RISK' ? 'crit' : meta.tier === 'MODERATE_RISK' ? 'warn' : 'aos');
+
+      const ruleBox = document.getElementById('act-gov-rule');
+      ruleBox.className = `gov-rule-box ${meta.ruleClass}`;
+      ruleBox.textContent = meta.ruleText;
+
+      const container = document.getElementById('act-dynamic-params');
+      if (cmd === 'SET_SOLAR_TRACKING') {
+        container.innerHTML = `
+          <div class="field-group">
+            <label for="param-solar-mode">Modo de Orientación de Alas Solares</label>
+            <select id="param-solar-mode" class="field-select">
+              <option value="AUTO_SUN">AUTO_SUN — Seguimiento solar óptimo (máxima generación)</option>
+              <option value="NIGHT_GLIDER">NIGHT_GLIDER — Perfil paralelo en eclipse (mínimo rozamiento)</option>
+              <option value="FEATHER">FEATHER — Posición en bandera (acoplamiento / EVA)</option>
+            </select>
+          </div>
+        `;
+      } else if (cmd === 'SET_RADIATOR_GAIN') {
+        container.innerHTML = `
+          <div class="slider-field">
+            <div class="slider-top">
+              <label for="param-rad-gain">Ganancia Lazo Amoníaco TCS (0.50x – 2.00x)</label>
+              <input id="param-rad-gain" class="slider-num" type="number" step="0.05" min="0.5" max="2.0" value="1.25" />
+            </div>
+            <input id="range-rad-gain" class="range-input" type="range" step="0.05" min="0.5" max="2.0" value="1.25" />
+          </div>
+        `;
+        bindSliderPair('param-rad-gain', 'range-rad-gain');
+      } else if (cmd === 'CMG_DESATURATE') {
+        container.innerHTML = `
+          <div class="slider-field">
+            <div class="slider-top">
+              <label for="param-cmg-target">Saturación Objetivo tras Descarga (5 % – 50 %)</label>
+              <input id="param-cmg-target" class="slider-num" type="number" step="1" min="5" max="50" value="10.0" />
+            </div>
+            <input id="range-cmg-target" class="range-input" type="range" step="1" min="5" max="50" value="10.0" />
+          </div>
+        `;
+        bindSliderPair('param-cmg-target', 'range-cmg-target');
+      } else if (cmd === 'ORBIT_REBOOST_DV') {
+        container.innerHTML = `
+          <div class="form-grid">
+            <div class="field-group">
+              <label for="param-dv-r">Δv Radial R (m/s)</label>
+              <input id="param-dv-r" class="field-input" type="number" step="0.1" min="-10" max="10" value="0.0" />
+            </div>
+            <div class="field-group">
+              <label for="param-dv-t">Δv Tangencial T (m/s)</label>
+              <input id="param-dv-t" class="field-input" type="number" step="0.1" min="-10" max="10" value="0.5" />
+            </div>
+            <div class="field-group">
+              <label for="param-dv-n">Δv Normal N (m/s)</label>
+              <input id="param-dv-n" class="field-input" type="number" step="0.1" min="-10" max="10" value="0.0" />
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    renderActuationParamsForm();
+
+    function collectActuationParams(cmd) {
+      if (cmd === 'SET_SOLAR_TRACKING') {
+        return { mode: document.getElementById('param-solar-mode').value };
+      }
+      if (cmd === 'SET_RADIATOR_GAIN') {
+        return { gain: Number(document.getElementById('param-rad-gain').value) || 1.0 };
+      }
+      if (cmd === 'CMG_DESATURATE') {
+        return { target_pct: Number(document.getElementById('param-cmg-target').value) || 10.0 };
+      }
+      if (cmd === 'ORBIT_REBOOST_DV') {
+        return {
+          dv_r_mps: Number(document.getElementById('param-dv-r').value) || 0.0,
+          dv_t_mps: Number(document.getElementById('param-dv-t').value) || 0.0,
+          dv_n_mps: Number(document.getElementById('param-dv-n').value) || 0.0,
+        };
+      }
+      return {};
+    }
+
+    function updatePlantAndAuditUI(statusPayload) {
+      const statusEl = document.getElementById('act-plant-status');
+      const hintEl = document.getElementById('act-plant-hint');
+      const solarEl = document.getElementById('act-plant-solar');
+      const radEl = document.getElementById('act-plant-rad');
+      const sensEl = document.getElementById('act-plant-sensors');
+
+      if (statusPayload.plant_online && statusPayload.plant_telemetry) {
+        const pt = statusPayload.plant_telemetry;
+        const ch = pt.channels || {};
+        statusEl.textContent = 'ONLINE (:8001)';
+        statusEl.style.color = 'var(--green)';
+        if (hintEl) hintEl.textContent = 'Bucle cerrado activo';
+        solarEl.textContent = pt.actuators?.solar_tracking_mode || '--';
+        radEl.textContent = pt.actuators?.radiator_gain != null ? `${Number(pt.actuators.radiator_gain).toFixed(2)}x` : '--';
+        sensEl.textContent = `${ch.S4000001 ?? '--'} V · ${ch.USLAB000010 ?? '--'}% · ${ch.USLAB000059 ?? '--'} °C`;
+      } else {
+        statusEl.textContent = 'OFFLINE (:8001)';
+        statusEl.style.color = 'var(--amber)';
+        if (hintEl) hintEl.textContent = 'Inicia plant_sim en :8001 para ejecutar';
+        solarEl.textContent = '--';
+        radEl.textContent = '--';
+        sensEl.textContent = 'Sin telemetría de planta';
+      }
+
+      const logs = Array.isArray(statusPayload.audit_log) ? statusPayload.audit_log : [];
+      document.getElementById('act-audit-count').textContent = logs.length;
+      const listEl = document.getElementById('act-audit-list');
+      listEl.replaceChildren();
+
+      if (logs.length === 0) {
+        listEl.innerHTML = `<div style="color:var(--muted); font-size:0.78rem;">Aún no se han enviado comandos en esta sesión. Selecciona un actuador a la izquierda y pulsa Ejecutar.</div>`;
+        return;
+      }
+
+      logs.forEach(entry => {
+        const card = document.createElement('div');
+        card.className = `audit-card ${entry.status}`;
+        const receiptTxt = entry.plant_receipt?.effect ? ` → ${entry.plant_receipt.effect}` : '';
+        card.innerHTML = `
+          <div class="alert-top">
+            <span class="alert-title">${entry.command} <span style="font-weight:400; color:var(--muted);">(${entry.approved_by})</span></span>
+            <span class="alert-tag">${entry.status} · ${entry.risk_tier}</span>
+          </div>
+          <div class="alert-msg">${entry.detail}${receiptTxt}</div>
+          <div style="font-size:0.68rem; font-family:var(--font-mono); color:var(--muted);">
+            ${entry.timestamp_utc.slice(11, 19)} UTC · params=${JSON.stringify(entry.params)}
+          </div>
+        `;
+        card.addEventListener('click', () => openAuditInspector(entry));
+        listEl.appendChild(card);
+      });
+    }
+
+    async function refreshPlantStatus() {
+      try {
+        const res = await fetch('/actuation/status');
+        if (res.ok) {
+          updatePlantAndAuditUI(await res.json());
+        }
+      } catch (err) {
+        console.error('Error consultando planta HIL:', err);
+      }
+    }
+
+    document.getElementById('btn-refresh-plant').addEventListener('click', refreshPlantStatus);
+
+    document.getElementById('btn-dispatch-cmd').addEventListener('click', async () => {
+      const btn = document.getElementById('btn-dispatch-cmd');
+      const fbEl = document.getElementById('act-dispatch-feedback');
+      btn.disabled = true;
+      try {
+        const cmd = document.getElementById('act-command').value;
+        const approverRaw = document.getElementById('act-approver').value.trim();
+        const body = {
+          command: cmd,
+          params: collectActuationParams(cmd),
+          approved_by: approverRaw.length > 0 ? approverRaw : null,
+          reason: document.getElementById('act-reason').value.trim() || 'Ajuste nominal desde consola de operaciones',
+        };
+        const res = await fetch('/actuation/dispatch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          updatePlantAndAuditUI(data);
+          if (data.entry) {
+            openAuditInspector(data.entry);
+            fbEl.className = `dispatch-feedback ${data.entry.status}`;
+            const effect = data.entry.plant_receipt?.effect ? ` (${data.entry.plant_receipt.effect})` : '';
+            fbEl.textContent = `[${data.entry.status}] ${data.entry.detail}${effect}`;
+          }
+        }
+      } catch (err) {
+        console.error('Error despachando comando:', err);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // --- 8. ALERTAS OPERATIVAS, HISTORIAL DE EVENTOS Y RECEPCIÓN WEBSOCKET ---
+    document.querySelectorAll('[data-hist-cat]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-hist-cat]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        selectedHistoryCategory = btn.dataset.histCat;
+        lastHistoryRenderKey = '';
+        if (latestData) renderEventHistory(latestData.event_history);
+      });
+    });
+
+    document.getElementById('btn-export-history').addEventListener('click', () => {
+      const events = latestData?.event_history || [];
+      const blob = new Blob([JSON.stringify(events, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `iss_event_history_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById('btn-clear-history').addEventListener('click', async () => {
+      try {
+        const res = await fetch('/alerts/clear', { method: 'POST' });
+        if (res.ok && latestData) {
+          latestData.event_history = [];
+          lastHistoryRenderKey = '';
+          renderEventHistory([]);
+        }
+      } catch (err) {
+        console.error('Error limpiando historial:', err);
+      }
+    });
+
+    function renderEventHistory(events) {
+      const list = Array.isArray(events) ? events : [];
+      document.getElementById('history-count').textContent = list.length;
+
+      const topId = list.length > 0 ? list[0].id : 0;
+      const renderKey = `${list.length}|${topId}|${selectedHistoryCategory}|${searchQuery}`;
+      if (renderKey === lastHistoryRenderKey) return;
+      lastHistoryRenderKey = renderKey;
+
+      const container = document.getElementById('list-EVENT-HISTORY');
+      container.replaceChildren();
+
+      const filtered = list.filter(ev => {
+        if (selectedHistoryCategory !== 'ALL' && ev.category !== selectedHistoryCategory) {
+          return false;
+        }
+        if (!searchQuery) return true;
+        return (
+          (ev.title || '').toLowerCase().includes(searchQuery) ||
+          (ev.detail || '').toLowerCase().includes(searchQuery) ||
+          (ev.code || '').toLowerCase().includes(searchQuery) ||
+          (ev.category || '').toLowerCase().includes(searchQuery)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div style="color:var(--muted); font-size:0.78rem;">No hay eventos registrados que coincidan con el filtro activo.</div>`;
+        return;
+      }
+
+      filtered.forEach(ev => {
+        const row = document.createElement('div');
+        row.className = `event-row ${ev.severity}`;
+
+        const timeCol = document.createElement('div');
+        timeCol.className = 'event-time-col';
+        timeCol.innerHTML = `
+          <span class="event-hms">${ev.time_hms}</span>
+          <span class="event-utc-tag">${ev.timestamp_utc.slice(0, 10)} UTC</span>
+        `;
+
+        const bodyCol = document.createElement('div');
+        bodyCol.className = 'event-body-col';
+        const titleLine = document.createElement('div');
+        titleLine.className = 'event-title-line';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'event-title';
+        titleSpan.textContent = ev.title;
+
+        const catTag = document.createElement('span');
+        catTag.className = 'alert-tag';
+        catTag.textContent = `${ev.category} · ${ev.severity}`;
+
+        titleLine.append(titleSpan, catTag);
+
+        const detailDiv = document.createElement('div');
+        detailDiv.className = 'event-detail';
+        detailDiv.textContent = ev.detail;
+
+        bodyCol.append(titleLine, detailDiv);
+
+        const badgesCol = document.createElement('div');
+        badgesCol.className = 'event-badges-col';
+        if (ev.duration_str) {
+          const durPill = document.createElement('span');
+          durPill.className = 'duration-pill';
+          durPill.textContent = `Duración: ${ev.duration_str}`;
+          badgesCol.appendChild(durPill);
+        }
+
+        row.append(timeCol, bodyCol, badgesCol);
+        row.addEventListener('click', () => openEventInspector(ev));
+        container.appendChild(row);
+      });
+      
+      
+    }
+
+    // --- 9. PESTAÑA DE INYECCIÓN SINTÉTICA (TEST DE ALARMAS) ---
+ const customInjectedChannels = {}; // pui -> number
+ const EPS_BUS_PUIS = ['S4000001', 'S4000004', 'S6000001', 'S6000004', 'P4000001', 'P4000004', 'P6000001', 'P6000004'];
+
+ bindSliderPair('inj-state-age', 'range-inj-age');
+ bindSliderPair('inj-cmg', 'range-inj-cmg');
+ bindSliderPair('inj-bus', 'range-inj-bus');
+ bindSliderPair('inj-temp', 'range-inj-temp');
+
+ document.getElementById('badge-override').addEventListener('click', () => switchTab('INJECT'));
+ document.getElementById('btn-goto-alerts').addEventListener('click', () => switchTab('ALERTS'));
+
+ function populateInjectChannelSelect() {
+   const sel = document.getElementById('inj-custom-pui');
+   if (!sel || sel.options.length > 0) return;
+   const entries = Object.entries(channelCatalog);
+   if (entries.length === 0) {
+     const opt = document.createElement('option');
+     opt.value = 'USLAB000058';
+     opt.textContent = 'USLAB000058 — Presión Cabina (mmHg)';
+     sel.appendChild(opt);
+     return;
+   }
+   entries.forEach(([pui, meta]) => {
+     const opt = document.createElement('option');
+     opt.value = pui;
+     opt.textContent = `${pui} — ${meta.name} (${meta.unit || 'val'})`;
+     sel.appendChild(opt);
+   });
+   sel.value = 'USLAB000058';
+ }
+
+ function renderCustomInjectChips() {
+   const wrap = document.getElementById('inj-custom-list');
+   wrap.replaceChildren();
+   const entries = Object.entries(customInjectedChannels);
+   if (entries.length === 0) {
+     wrap.innerHTML = `<span style="font-size:0.68rem; color:var(--muted);">Ningún canal extra añadido (ej. prueba USLAB000058 = 715 mmHg).</span>`;
+     return;
+   }
+   entries.forEach(([pui, val]) => {
+     const chip = document.createElement('button');
+     chip.type = 'button';
+     chip.className = 'chip-btn';
+     chip.textContent = `${pui}: ${val} ✕`;
+     chip.addEventListener('click', () => {
+       delete customInjectedChannels[pui];
+       renderCustomInjectChips();
+     });
+     wrap.appendChild(chip);
+   });
+ }
+ renderCustomInjectChips();
+
+ document.getElementById('btn-add-custom-pui').addEventListener('click', () => {
+   const pui = document.getElementById('inj-custom-pui').value;
+   const val = Number(document.getElementById('inj-custom-val').value);
+   if (pui && !Number.isNaN(val)) {
+     customInjectedChannels[pui] = val;
+     renderCustomInjectChips();
+   }
+ });
+
+ async function sendTelemetryOverride(payload) {
+   const res = await fetch('/telemetry/override', {
+     method: 'POST',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify(payload),
+   });
+   if (res.ok && latestData) {
+     const out = await res.json();
+     latestData.alerts = out.alerts;
+     latestData.event_history = out.event_history;
+     latestData.override_active = out.overrides?.enabled;
+     latestData.overrides = out.overrides;
+     renderOperationalAlerts(latestData);
+     renderInjectTabStatus(latestData);
+   }
+ }
+
+ document.getElementById('btn-apply-inject').addEventListener('click', async () => {
+   const btn = document.getElementById('btn-apply-inject');
+   btn.disabled = true;
+   try {
+     const linkSel = document.getElementById('inj-link-state').value;
+     const eclSel = document.getElementById('inj-eclipse').value;
+     const ageVal = Number(document.getElementById('inj-state-age').value);
+     const cmgVal = Number(document.getElementById('inj-cmg').value);
+     const busVal = Number(document.getElementById('inj-bus').value);
+     const tempVal = Number(document.getElementById('inj-temp').value);
+
+     const chMap = {
+       USLAB000010: cmgVal,
+       USLAB000059: tempVal,
+       ...customInjectedChannels,
+     };
+     EPS_BUS_PUIS.forEach(p => { chMap[p] = busVal; });
+
+     await sendTelemetryOverride({
+       enabled: true,
+       link_state: linkSel === 'AUTO' ? null : linkSel,
+       state_age_s: ageVal > 0 ? ageVal : null,
+       in_eclipse: eclSel === 'AUTO' ? null : (eclSel === 'TRUE'),
+       channel_values: chMap,
+     });
+   } finally {
+     btn.disabled = false;
+   }
+ });
+
+ async function restoreLiveTelemetry() {
+   try {
+     const res = await fetch('/telemetry/override/clear', { method: 'POST' });
+     if (res.ok && latestData) {
+       const out = await res.json();
+       Object.keys(customInjectedChannels).forEach(k => delete customInjectedChannels[k]);
+       renderCustomInjectChips();
+       document.getElementById('inj-link-state').value = 'AUTO';
+       document.getElementById('inj-eclipse').value = 'AUTO';
+       setSliderPairValue('inj-state-age', 'range-inj-age', 0);
+       setSliderPairValue('inj-cmg', 'range-inj-cmg', 25);
+       setSliderPairValue('inj-bus', 'range-inj-bus', 156);
+       setSliderPairValue('inj-temp', 'range-inj-temp', 23.5);
+       latestData.alerts = out.alerts;
+       latestData.event_history = out.event_history;
+       latestData.override_active = false;
+       latestData.overrides = out.overrides;
+       renderOperationalAlerts(latestData);
+       renderInjectTabStatus(latestData);
+     }
+   } catch (err) {
+     console.error('Error restaurando telemetría real:', err);
+   }
+ }
+
+ document.getElementById('btn-clear-inject').addEventListener('click', restoreLiveTelemetry);
+
+ document.getElementById('btn-global-reset').addEventListener('click', async () => {
+   clearWhatIfVisuals();
+   await restoreLiveTelemetry();
+ });
+
+ document.querySelectorAll('[data-inj-preset]').forEach(btn => {
+   btn.addEventListener('click', async () => {
+     const p = btn.dataset.injPreset;
+     if (p === 'tdrs_los') {
+       document.getElementById('inj-link-state').value = 'NASA_LOS';
+       setSliderPairValue('inj-state-age', 'range-inj-age', 720);
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: 'NASA_LOS',
+         state_age_s: 720,
+         in_eclipse: null,
+         channel_values: {},
+       });
+     } else if (p === 'offline') {
+       document.getElementById('inj-link-state').value = 'TWIN_OFFLINE';
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: 'TWIN_OFFLINE',
+         state_age_s: 45,
+         in_eclipse: null,
+         channel_values: {},
+       });
+     } else if (p === 'cmg_crit') {
+       setSliderPairValue('inj-cmg', 'range-inj-cmg', 94);
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: null,
+         state_age_s: null,
+         in_eclipse: null,
+         channel_values: { USLAB000010: 94.0 },
+       });
+     } else if (p === 'eps_low') {
+       document.getElementById('inj-eclipse').value = 'TRUE';
+       setSliderPairValue('inj-bus', 'range-inj-bus', 122);
+       const chMap = {};
+       EPS_BUS_PUIS.forEach(id => { chMap[id] = 122.0; });
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: null,
+         state_age_s: null,
+         in_eclipse: true,
+         channel_values: chMap,
+       });
+     } else if (p === 'cabin_anom') {
+       setSliderPairValue('inj-temp', 'range-inj-temp', 29.2);
+       customInjectedChannels.USLAB000058 = 715.0;
+       renderCustomInjectChips();
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: null,
+         state_age_s: null,
+         in_eclipse: null,
+         channel_values: { USLAB000059: 29.2, USLAB000058: 715.0 },
+       });
+     } else if (p === 'recover_aos') {
+       document.getElementById('inj-link-state').value = 'AOS';
+       document.getElementById('inj-eclipse').value = 'FALSE';
+       setSliderPairValue('inj-state-age', 'range-inj-age', 1);
+       setSliderPairValue('inj-cmg', 'range-inj-cmg', 18);
+       setSliderPairValue('inj-bus', 'range-inj-bus', 158);
+       setSliderPairValue('inj-temp', 'range-inj-temp', 23.2);
+       const chMap = { USLAB000010: 18.0, USLAB000059: 23.2, USLAB000058: 758.0 };
+       EPS_BUS_PUIS.forEach(id => { chMap[id] = 158.0; });
+       await sendTelemetryOverride({
+         enabled: true,
+         link_state: 'AOS',
+         state_age_s: 1.0,
+         in_eclipse: false,
+         channel_values: chMap,
+       });
+     }
+   });
+ });
+
+ function renderInjectTabStatus(data) {
+   populateInjectChannelSelect();
+   const active = Boolean(data.override_active);
+   const ovBadge = document.getElementById('badge-override');
+   const tabPill = document.getElementById('tab-inject-pill');
+   const modeVal = document.getElementById('inj-mode-val');
+   const modeHint = document.getElementById('inj-mode-hint');
+   const chCountEl = document.getElementById('inj-ch-count');
+   const alCountEl = document.getElementById('inj-alerts-count');
+
+   if (ovBadge) ovBadge.style.display = active ? 'inline-flex' : 'none';
+   if (tabPill) {
+     tabPill.textContent = active ? 'SIM' : 'REAL';
+     tabPill.style.background = active ? 'rgba(245, 158, 11, 0.25)' : '';
+     tabPill.style.color = active ? '#fcd34d' : '';
+   }
+
+   const ovChCount = Object.keys(data.overrides?.channel_values || {}).length;
+   if (modeVal) {
+     modeVal.textContent = active ? 'Datos Sintéticos (TEST)' : 'Telemetría Real ISSLIVE';
+     modeVal.style.color = active ? 'var(--amber)' : 'var(--green)';
+   }
+   if (modeHint) {
+     modeHint.textContent = active ? 'Aislado en RAM (sin efecto real)' : 'Flujo vivo NASA activo';
+   }
+   if (chCountEl) chCountEl.textContent = `${ovChCount} canales`;
+
+   const alerts = Array.isArray(data.alerts) ? data.alerts : [];
+   const nonNominal = alerts.filter(a => a.severity !== 'NOMINAL');
+   if (alCountEl) alCountEl.textContent = `${nonNominal.length} activas`;
+
+   const listEl = document.getElementById('inj-live-alerts');
+   if (!listEl) return;
+   listEl.replaceChildren();
+   alerts.forEach(alert => {
+     const card = document.createElement('div');
+     card.className = `alert-card ${alert.severity}`;
+     card.innerHTML = `
+       <div class="alert-top">
+         <span class="alert-title">${alert.title}</span>
+         <span class="alert-tag">${alert.severity} · ${alert.subsystem}</span>
+       </div>
+       <div class="alert-msg">${alert.message}</div>
+     `;
+     listEl.appendChild(card);
+   });
+ }
+
     function renderOperationalAlerts(data) {
       const alerts = Array.isArray(data.alerts) ? data.alerts : [];
       const fc = data.eclipse_forecast || null;
 
-      // 1. Actualizar badge de eclipse con cuenta atrás real del propagador RK4+J2
       const eclBadge = document.getElementById('badge-eclipse');
       let timerSuffix = '';
-      if (fc && fc.seconds_to_transition != null) {
-        const mins = Math.floor(fc.seconds_to_transition / 60);
-        const secs = String(fc.seconds_to_transition % 60).padStart(2, '0');
-        const verb = fc.transition_type === 'ECLIPSE_ENTRY' ? 'entra' : 'sale';
-        timerSuffix = ` · ${verb} ${mins}m ${secs}s`;
+      if (fc) {
+        if (fc.status === 'CONTINUOUS_SUNLIGHT') {
+          timerSuffix = ' · sin eclipse';
+        } else if (fc.seconds_to_transition != null) {
+          const mins = Math.floor(fc.seconds_to_transition / 60);
+          const secs = String(fc.seconds_to_transition % 60).padStart(2, '0');
+          const verb = fc.transition_type === 'ECLIPSE_ENTRY' ? 'entra' : 'sale';
+          timerSuffix = ` · ${verb} ${mins}m ${secs}s`;
+        }
       }
       eclBadge.textContent = (data.in_eclipse ? 'ECLIPSE' : 'LUZ SOLAR') + timerSuffix;
       eclBadge.className = 'badge ' + (data.in_eclipse ? 'eclipse' : 'sun');
 
-      // 2. Actualizar badge superior de alertas y contador de pestaña
       const nonNominal = alerts.filter(a => a.severity !== 'NOMINAL');
       document.getElementById('tab-alerts-count').textContent = nonNominal.length;
 
@@ -1490,7 +4361,6 @@
         alertBadge.className = 'badge aos';
       }
 
-      // 3. Actualizar resaltado 3D en Three.js según subsistema afectado
       activeHighlights3D.forEach((_, mesh) => {
         if (mesh !== hoveredMesh) {
           mesh.material.emissive.setHex(0x000000);
@@ -1508,19 +4378,36 @@
         }
       });
 
-      // 4. Renderizar widgets y tarjetas de la pestaña ALERTAS
-      const nextEclTxt = (fc && fc.seconds_to_transition != null)
-        ? `${fc.transition_type === 'ECLIPSE_ENTRY' ? 'Entrada' : 'Salida'} en ${Math.floor(fc.seconds_to_transition / 60)}m ${String(fc.seconds_to_transition % 60).padStart(2, '0')}s`
-        : 'Calculando...';
-      const durTxt = (fc && fc.estimated_eclipse_duration_s != null)
-        ? `${Math.round(fc.estimated_eclipse_duration_s / 60)} min`
-        : 'N/A (en curso)';
+      let nextEclTxt = 'Esperando vector...';
+      let durTxt = '--';
+      if (fc) {
+        if (fc.status === 'CONTINUOUS_SUNLIGHT') {
+          nextEclTxt = 'Sin eclipse (β solar alta)';
+          durTxt = '0 min (insolación continua)';
+        } else if (fc.seconds_to_transition != null) {
+          const mins = Math.floor(fc.seconds_to_transition / 60);
+          const secs = String(fc.seconds_to_transition % 60).padStart(2, '0');
+          const label = fc.transition_type === 'ECLIPSE_ENTRY' ? 'Entrada' : 'Salida';
+          nextEclTxt = `${label} en ${mins}m ${secs}s`;
+
+          if (data.in_eclipse) {
+            const nextDur = fc.estimated_eclipse_duration_s != null
+              ? ` · próx. ${Math.round(fc.estimated_eclipse_duration_s / 60)} min`
+              : '';
+            durTxt = `En curso (salen ${mins}m ${secs}s)${nextDur}`;
+          } else if (fc.estimated_eclipse_duration_s != null) {
+            durTxt = `${Math.round(fc.estimated_eclipse_duration_s / 60)} min`;
+          } else {
+            durTxt = 'No previsto en 100 min';
+          }
+        }
+      }
 
       document.getElementById('alerts-widgets').innerHTML = `
         <div class="summary-card"><div class="title">PERFIL USUARIO</div><div class="val">Operador Orbital / Comms</div></div>
         <div class="summary-card"><div class="title">PRÓXIMA TRANSICIÓN SOLAR</div><div class="val">${nextEclTxt}</div></div>
         <div class="summary-card"><div class="title">DURACIÓN ECLIPSE PREVISTA</div><div class="val">${durTxt}</div></div>
-        <div class="summary-card"><div class="title">AVISOS ACTIVOS</div><div class="val">${nonNominal.length}</div></div>
+        <div class="summary-card"><div class="title">EVENTOS EN SESIÓN</div><div class="val">${(data.event_history || []).length} registrados</div></div>
       `;
 
       const listEl = document.getElementById('list-ALERTS');
@@ -1543,6 +4430,8 @@
         });
         listEl.appendChild(card);
       });
+
+      renderEventHistory(data.event_history);
     }
 
     const DEG2RAD = Math.PI / 180;
@@ -1552,7 +4441,6 @@
       latestData = data;
       const nowMs = Date.now();
 
-      // Guardar histórico rodante en navegador (180 muestras ~ 3 min)
       Object.entries(data.channels).forEach(([pui, ch]) => {
         if (ch.value !== null && !Number.isNaN(Number(ch.value))) {
           if (!historyBuffer[pui]) historyBuffer[pui] = [];
@@ -1577,6 +4465,7 @@
       }
 
       renderOperationalAlerts(data);
+      renderInjectTabStatus(data);
 
       const o = data.orbit_2d;
       document.getElementById('hud-alt').textContent = `${o.altitude_km.toFixed(2)} km`;
@@ -1647,34 +4536,82 @@
       const ch = data.channels;
       const cmgIds = ['USLAB000001', 'USLAB000002', 'USLAB000003', 'USLAB000004'];
       const activeCmgs = cmgIds.filter(id => ch[id]?.value === 1).length || 4;
-      const cmgStates = cmgIds
-        .map((id, i) => `CMG-${i + 1}: ${ch[id]?.value === 1 ? 'ON' : (ch[id]?.value ?? '--')}`)
-        .join(' | ');
+      const cmgPillsHtml = cmgIds
+        .map((id, i) => {
+          const isOn = ch[id]?.value === 1;
+          return `<span class="cmg-pill ${isOn ? '' : 'off'}">CMG-${i + 1}: ${isOn ? 'ON' : (ch[id]?.value ?? '--')}</span>`;
+        })
+        .join('');
 
       const rawSat = ch.USLAB000010?.value;
       const momNms = ch.USLAB000009?.value;
-      const satPct = rawSat != null && rawSat > 0
-        ? Number(rawSat).toFixed(1)
-        : (momNms != null ? ((Number(momNms) / (activeCmgs * 4760)) * 100).toFixed(1) : '--');
+      const satNum = rawSat != null && rawSat > 0
+        ? Number(rawSat)
+        : (momNms != null ? (Number(momNms) / (activeCmgs * 4760)) * 100 : null);
+      const satPct = satNum != null ? satNum.toFixed(1) : '--';
+      const satBarWidth = satNum != null ? Math.min(100, Math.max(2, satNum)) : 0;
+      const satBarColor = satNum != null && satNum >= 80
+        ? 'linear-gradient(90deg, #f59e0b, #ef4444)'
+        : 'linear-gradient(90deg, #0284c7, #38bdf8)';
 
       document.getElementById('gnc-widgets').innerHTML = `
-        <div class="summary-card"><div class="title">GIROSCOPIOS CMG</div><div class="val">${cmgStates}</div></div>
-        <div class="summary-card"><div class="title">SATURACIÓN MOMENTO</div><div class="val">${satPct} %</div></div>
+        <div class="summary-card">
+          <div class="title">GIROSCOPIOS DE ACTITUD (CMGs)</div>
+          <div class="cmg-pills">${cmgPillsHtml}</div>
+        </div>
+        <div class="summary-card">
+          <div class="title">SATURACIÓN DE MOMENTO ANGULAR</div>
+          <div class="val">${satPct} %</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${satBarWidth}%; background:${satBarColor};"></div></div>
+        </div>
       `;
 
       const bv = data.bus_voltages_v || {};
       const fmtV = (v) => (v !== null && v !== undefined ? `${Number(v).toFixed(1)} V` : '--');
+      const busBarPct = (a, b) => {
+        const vals = [a, b].filter(x => x !== null && x !== undefined).map(Number);
+        if (!vals.length) return 0;
+        const avg = vals.reduce((s, x) => s + x, 0) / vals.length;
+        return Math.min(100, Math.max(5, ((avg - 115) / 55) * 100));
+      };
       document.getElementById('eps-widgets').innerHTML = `
-        <div class="summary-card"><div class="title">BUS 1A / 1B (ESTRIBOR)</div><div class="val">${fmtV(bv['1A'])} / ${fmtV(bv['1B'])}</div></div>
-        <div class="summary-card"><div class="title">BUS 3A / 3B (ESTRIBOR)</div><div class="val">${fmtV(bv['3A'])} / ${fmtV(bv['3B'])}</div></div>
-        <div class="summary-card"><div class="title">BUS 2A / 2B (BABOR)</div><div class="val">${fmtV(bv['2A'])} / ${fmtV(bv['2B'])}</div></div>
-        <div class="summary-card"><div class="title">BUS 4A / 4B (BABOR)</div><div class="val">${fmtV(bv['4A'])} / ${fmtV(bv['4B'])}</div></div>
+        <div class="summary-card">
+          <div class="title">BUS 1A / 1B (ESTRIBOR)</div>
+          <div class="val">${fmtV(bv['1A'])} / ${fmtV(bv['1B'])}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${busBarPct(bv['1A'], bv['1B'])}%;"></div></div>
+        </div>
+        <div class="summary-card">
+          <div class="title">BUS 3A / 3B (ESTRIBOR)</div>
+          <div class="val">${fmtV(bv['3A'])} / ${fmtV(bv['3B'])}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${busBarPct(bv['3A'], bv['3B'])}%;"></div></div>
+        </div>
+        <div class="summary-card">
+          <div class="title">BUS 2A / 2B (BABOR)</div>
+          <div class="val">${fmtV(bv['2A'])} / ${fmtV(bv['2B'])}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${busBarPct(bv['2A'], bv['2B'])}%;"></div></div>
+        </div>
+        <div class="summary-card">
+          <div class="title">BUS 4A / 4B (BABOR)</div>
+          <div class="val">${fmtV(bv['4A'])} / ${fmtV(bv['4B'])}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${busBarPct(bv['4A'], bv['4B'])}%;"></div></div>
+        </div>
       `;
 
       const airlockP = ch.AIRLOCK000049?.value;
+      const cabinP = ch.USLAB000058?.value;
+      const airlockPct = airlockP != null ? Math.min(100, Math.max(4, (airlockP / 780) * 100)) : 0;
+      const cabinPct = cabinP != null ? Math.min(100, Math.max(4, (cabinP / 780) * 100)) : 0;
       document.getElementById('eclss-widgets').innerHTML = `
-        <div class="summary-card"><div class="title">ESCLUSA QUEST (DETECTOR EVA)</div><div class="val">${airlockP != null ? airlockP.toFixed(1) + ' mmHg' : '--'}</div></div>
-        <div class="summary-card"><div class="title">PRESIÓN CABINA</div><div class="val">${ch.USLAB000058?.value?.toFixed(1) ?? '--'} mmHg</div></div>
+        <div class="summary-card">
+          <div class="title">ESCLUSA QUEST (DETECTOR EVA)</div>
+          <div class="val">${airlockP != null ? airlockP.toFixed(1) + ' mmHg' : '--'}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${airlockPct}%; background:linear-gradient(90deg, #0ea5e9, #22c55e);"></div></div>
+        </div>
+        <div class="summary-card">
+          <div class="title">PRESIÓN ATMOSFÉRICA CABINA</div>
+          <div class="val">${cabinP != null ? cabinP.toFixed(1) + ' mmHg' : '--'}</div>
+          <div class="summary-bar-track"><div class="summary-bar-fill" style="width:${cabinPct}%; background:linear-gradient(90deg, #0ea5e9, #22c55e);"></div></div>
+        </div>
       `;
 
       const buckets = { GNC: '', EPS: '', ECLSS: '', TCS: '' };
@@ -1684,16 +4621,28 @@
           return;
         }
         const isSel = selectedInspector.type === 'pui' && selectedInspector.pui === pui;
-        const valText = item.display
-          ? item.display
-          : (item.value !== null ? `${Number(item.value).toFixed(3).replace(/\.?0+$/, '')} ${item.unit}` : 'Esperando...');
+        let valHtml = 'Esperando...';
+        if (item.display) {
+          valHtml = item.display;
+        } else if (item.value !== null) {
+          const numStr = Number(item.value).toFixed(3).replace(/\.?0+$/, '');
+          valHtml = `${numStr}<span class="ch-unit">${item.unit || ''}</span>`;
+        }
+        const sparkSvg = buildMiniSparkSVG(pui, item.stale);
+
         buckets[item.subsystem] += `
           <div class="ch-card ${isSel ? 'selected' : ''}" data-card-pui="${pui}">
             <div class="ch-info">
-              <div class="ch-name">${item.name}</div>
-              <div class="ch-pui">${pui}</div>
+              <div class="ch-name" title="${item.name}">${item.name}</div>
+              <div class="ch-meta-row">
+                <span class="ch-live-dot ${item.stale ? 'stale' : ''}"></span>
+                <span class="ch-pui">${pui}</span>
+              </div>
             </div>
-            <div class="ch-val ${item.stale ? 'stale' : ''}">${valText}</div>
+            <div class="ch-right">
+              <div class="ch-val ${item.stale ? 'stale' : ''}">${valHtml}</div>
+              ${sparkSvg}
+            </div>
           </div>
         `;
       });
@@ -1721,6 +4670,7 @@
       };
     }
     connectWS();
+    refreshPlantStatus();
   </script>
 </body>
 </html>

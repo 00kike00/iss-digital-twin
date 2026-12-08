@@ -1,7 +1,7 @@
 [project]
 name = "iss-digital-twin"
 version = "0.1.0"
-description = "Add your description here"
+description = "Gemelo digital SIL/HIL de la Estación Espacial Internacional (ISS)"
 readme = "README.md"
 authors = [
     { name = "kike", email = "kikeposadaleiro@gmail.com" }
@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "astropy>=7.2.4",
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "lightstreamer-client-lib>=2.2.3",
     "matplotlib>=3.11.2",
     "numpy>=2.5.4",
@@ -22,9 +23,19 @@ dependencies = [
 [project.scripts]
 iss-digital-twin = "iss_digital_twin:main"
 
-[[tool.uv.index]]
-url = "https://download.pytorch.org/whl/cu124"
-
 [build-system]
 requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "pytest-cov>=7.1.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = [
+    "ignore:Using .*starlette\\.testclient.*is deprecated:Warning",
+]

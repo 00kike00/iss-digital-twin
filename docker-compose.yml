@@ -1,0 +1,22 @@
+services:
+  iss-plant-sim:
+    build: .
+    container_name: iss-plant-sim
+    command: ["uv", "run", "--no-sync", "uvicorn", "iss_plant_sim.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports:
+      - "8001:8001"
+    restart: unless-stopped
+
+  iss-digital-twin:
+    build: .
+    container_name: iss-digital-twin
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+    environment:
+      - PLANT_URL=http://iss-plant-sim:8001
+      - OPEN_BROWSER=0
+    depends_on:
+      - iss-plant-sim
+    restart: unless-stopped

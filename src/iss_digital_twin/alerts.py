@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Sequence
+from typing import Any, Callable
 
 import numpy as np
+
 
 @dataclass(frozen=True)
 class OperationalAlert:
@@ -27,12 +28,13 @@ def compute_next_eclipse_event(
     in_eclipse_now: bool,
     step_rk4_fn: Callable[[np.ndarray, np.ndarray, float], tuple[np.ndarray, np.ndarray]],
     sun_eclipse_fn: Callable[[np.ndarray, datetime], tuple[list[float], bool]],
-    max_horizon_s: int = 5700,
+    max_horizon_s: int = 6000,
     dt_s: float = 15.0,
 ) -> dict[str, Any]:
-    """Propaga una órbita completa (~95 min) para predecir la próxima transición luz/sombra."""
+    """Propaga una órbita completa (~100 min) para predecir la próxima transición luz/sombra."""
     if float(np.linalg.norm(r_km)) < 6000.0:
         return {
+            "status": "NO_VECTOR",
             "transition_type": None,
             "seconds_to_transition": None,
             "estimated_eclipse_duration_s": None,
@@ -56,7 +58,7 @@ def compute_next_eclipse_event(
             time_to_transition_s = int(step * dt_s)
             transition_type = "ECLIPSE_ENTRY" if ecl else "ECLIPSE_EXIT"
 
-            # Si va a entrar en eclipse, seguimos propagando para estimar la duración de sombra
+            # Si va a entrar en eclipse, estimamos la duración total de sombra
             if ecl:
                 dur = 0
                 for _ in range(int(3600 // dt_s)):
@@ -67,9 +69,34 @@ def compute_next_eclipse_event(
                     if not still_ecl:
                         eclipse_duration_s = dur
                         break
+                break
+
+            # Si ya estaba en eclipse y acabamos de detectar la salida, seguimos hasta
+            # la siguiente entrada para estimar también la duración del próximo eclipse
+            for _ in range(step + 1, steps + 1):
+                r_curr, v_curr = step_rk4_fn(r_curr, v_curr, dt_s)
+                t_curr = t_curr + timedelta(seconds=dt_s)
+                _, next_ecl = sun_eclipse_fn(r_curr, t_curr)
+                if next_ecl:
+                    dur = 0
+                    for _ in range(int(3600 // dt_s)):
+                        r_curr, v_curr = step_rk4_fn(r_curr, v_curr, dt_s)
+                        t_curr = t_curr + timedelta(seconds=dt_s)
+                        dur += int(dt_s)
+                        _, still_ecl = sun_eclipse_fn(r_curr, t_curr)
+                        if not still_ecl:
+                            eclipse_duration_s = dur
+                            break
+                    break
             break
 
+    if transition_type is None:
+        status = "CONTINUOUS_SUNLIGHT" if not in_eclipse_now else "CONTINUOUS_ECLIPSE"
+    else:
+        status = "TRANSITION_FOUND"
+
     return {
+        "status": status,
         "transition_type": transition_type,
         "seconds_to_transition": time_to_transition_s,
         "estimated_eclipse_duration_s": eclipse_duration_s,
@@ -178,21 +205,49 @@ def evaluate_operational_alerts(
                 )
             )
 
-    # 5. Estado nominal si no hay incidencias activas
-    if not alerts:
-        next_txt = ""
-        if eclipse_forecast and eclipse_forecast.get("seconds_to_transition") is not None:
-            m = int(eclipse_forecast["seconds_to_transition"]) // 60
-            ev_name = "entrada en eclipse" if eclipse_forecast["transition_type"] == "ECLIPSE_ENTRY" else "salida de eclipse"
-            next_txt = f" Próxima {ev_name} en ~{m} min."
+    # 5. Subtensión en buses principales EPS (< 135 V)
+    avg_bus_v = snapshot.get("avg_bus_voltage_v")
+    if avg_bus_v is not None and 10.0 < float(avg_bus_v) < 135.0:
+        v_num = float(avg_bus_v)
         alerts.append(
             OperationalAlert(
-                code="ALL_NOMINAL",
-                severity="NOMINAL",
-                subsystem="ORBIT_MODEL",
-                title="Operación nominal en enlace AOS",
-                message=f"Telemetría sincronizada y propagador RK4+J2 en rango nominal.{next_txt}",
-                recommendation="Sin acciones correctivas requeridas.",
+                code="BUS_VOLTAGE_LOW",
+                severity="CRITICAL" if v_num < 120.0 else "WARNING",
+                subsystem="ORBIT_EPS",
+                title=f"Subtensión en buses EPS ({v_num:.1f} V)",
+                message="Tensión media de barras principales por debajo del rango nominal (140–165 V).",
+                recommendation="Reducir cargas no esenciales y revisar descarga de baterías BCDU.",
+                highlight_3d="SOLAR_ARRAYS",
+            )
+        )
+
+    # 6. Anomalías ambientales en cabina (ECLSS / TCS)
+    cabin_temp = snapshot.get("cabin_temp_c")
+    if cabin_temp is not None and float(cabin_temp) > 27.0:
+        t_num = float(cabin_temp)
+        alerts.append(
+            OperationalAlert(
+                code="CABIN_TEMP_HIGH",
+                severity="CRITICAL" if t_num >= 30.0 else "WARNING",
+                subsystem="ORBIT_EPS",
+                title=f"Sobretemperatura en US Lab ({t_num:.1f} °C)",
+                message="Temperatura de cabina por encima del umbral de confort y carga térmica nominal (27.0 °C).",
+                recommendation="Incrementar ganancia de radiadores TCS en la consola de actuación.",
+                highlight_3d=None,
+            )
+        )
+
+    cabin_press = snapshot.get("cabin_pressure_mmhg")
+    if cabin_press is not None and 100.0 < float(cabin_press) < 730.0:
+        p_num = float(cabin_press)
+        alerts.append(
+            OperationalAlert(
+                code="CABIN_PRESSURE_LOW",
+                severity="CRITICAL" if p_num < 700.0 else "WARNING",
+                subsystem="ORBIT_EPS",
+                title=f"Caída de presión en cabina ({p_num:.1f} mmHg)",
+                message="Presión atmosférica inferior al rango nominal (745–770 mmHg).",
+                recommendation="Verificar sellado de escotillas e inyección de N2/O2 del sistema ECLSS.",
                 highlight_3d=None,
             )
         )
