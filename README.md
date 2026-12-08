@@ -121,7 +121,7 @@ El proyecto admite dos modalidades de despliegue completamente reproducibles a p
 Clona el repositorio:
 
 ```bash
-git clone [https://github.com/00kike00/iss-digital-twin.git](https://github.com/00kike00/iss-digital-twin.git)
+git clone https://github.com/00kike00/iss-digital-twin.git
 cd iss-digital-twin
 ```
 
